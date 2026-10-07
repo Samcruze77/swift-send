@@ -11,7 +11,7 @@ import type {
   LocationPing, LocationResultDto, NotificationDto, SavedAddressDto, SavedAddressInput, ZoneDto,
   AdminAccount, AdminBusinessDetail, AdminBusinessRow, AdminCustomerDetail, AdminCustomerRow, AdminDeliveryDetail, AdminDeliveryRow, AdminFilters, AdminMe,
   AdminMessageRow, AdminOverview, AdminPaymentDetail, AdminRiderDetail, AdminRiderRow, AuditRow, MessageSummary, Paged, PaymentReconciliation, PaymentSummary,
-  ReceiptDto, RiderEarnings, RiderJobs, RiderMe, Tokens, TrackingDto, TransactionDto, WalletDto, WebhookEndpointDto, WebhookEventDto, ShopifyConnectionDto, ShopifyConnectionDetailDto, ShopifyReceiptDto, ShopifySyncJobDto, ShopifySettingsPatch,
+  ReceiptDto, RiderEarnings, RiderJobs, RiderMe, Tokens, TrackingDto, TransactionDto, WalletDto, WebhookEndpointDto, WebhookEventDto, ShopifyConnectionDto, ShopifyConnectionDetailDto, WooConnectionDto, WooConnectionDetailDto, WooConnectInput, WooReceiptDto, WooSettingsPatch, ShopifyReceiptDto, ShopifySyncJobDto, ShopifySettingsPatch,
 } from './types';
 
 export class ApiError extends Error {
@@ -253,6 +253,20 @@ export class ApiClient {
   async adminShopifyDisconnect(id: string, reason: string): Promise<void> { await this.request('POST', `/api/admin/integrations/shopify/${id}/disconnect`, { body: { reason } }); }
   async adminShopifyRetryReceipt(id: string): Promise<void> { await this.request('POST', `/api/admin/integrations/shopify/receipts/${id}/retry`, { body: {} }); }
   async adminShopifyRetrySyncJob(id: string): Promise<void> { await this.request('POST', `/api/admin/integrations/shopify/sync-jobs/${id}/retry`, { body: {} }); }
+  // ---- WooCommerce (dashboard) ----
+  async wooConnections(): Promise<{ connections: WooConnectionDto[] }> { return (await this.request<{ data: { connections: WooConnectionDto[] } }>('GET', '/api/business/integrations/woocommerce')).data; }
+  async wooConnect(input: WooConnectInput): Promise<{ connection: WooConnectionDto; webhookError: string | null; reinstall: boolean }> { return (await this.request<{ data: { connection: WooConnectionDto; webhookError: string | null; reinstall: boolean } }>('POST', '/api/business/integrations/woocommerce/connect', { body: input })).data; }
+  async wooUpdate(id: string, patch: WooSettingsPatch): Promise<WooConnectionDto> { return (await this.request<{ data: WooConnectionDto }>('PATCH', `/api/business/integrations/woocommerce/${id}`, { body: patch })).data; }
+  async wooVerify(id: string): Promise<{ connection: WooConnectionDto; webhooksReactivated: string[]; webhooksRecreated: string[] }> { return (await this.request<{ data: { connection: WooConnectionDto; webhooksReactivated: string[]; webhooksRecreated: string[] } }>('POST', `/api/business/integrations/woocommerce/${id}/verify`, { body: {} })).data; }
+  async wooDisconnect(id: string, reason?: string): Promise<WooConnectionDto> { return (await this.request<{ data: WooConnectionDto }>('POST', `/api/business/integrations/woocommerce/${id}/disconnect`, { body: { reason } })).data; }
+  async wooOrders(id: string, q: { status?: string; limit?: number; cursor?: string } = {}): Promise<{ data: WooReceiptDto[]; nextCursor: string | null }> { return this.request('GET', `/api/business/integrations/woocommerce/${id}/orders`, { query: q }); }
+  async wooRetryOrder(id: string, receiptId: string): Promise<void> { await this.request('POST', `/api/business/integrations/woocommerce/${id}/orders/${receiptId}/retry`, { body: {} }); }
+  // ---- WooCommerce (admin) ----
+  async adminWooConnections(q: { status?: string; q?: string; cursor?: string; limit?: number } = {}): Promise<{ data: WooConnectionDto[]; nextCursor: string | null }> { return this.request('GET', '/api/admin/integrations/woocommerce', { query: q }); }
+  async adminWooConnection(id: string): Promise<WooConnectionDetailDto> { return (await this.request<{ data: WooConnectionDetailDto }>('GET', `/api/admin/integrations/woocommerce/${id}`)).data; }
+  async adminWooDisconnect(id: string, reason: string): Promise<void> { await this.request('POST', `/api/admin/integrations/woocommerce/${id}/disconnect`, { body: { reason } }); }
+  async adminWooRetryReceipt(id: string): Promise<void> { await this.request('POST', `/api/admin/integrations/woocommerce/receipts/${id}/retry`, { body: {} }); }
+  async adminWooRetrySyncJob(id: string): Promise<void> { await this.request('POST', `/api/admin/integrations/woocommerce/sync-jobs/${id}/retry`, { body: {} }); }
   async adminMessageSummary(): Promise<MessageSummary> { return (await this.request<{ data: MessageSummary }>('GET', '/api/admin/messages/summary')).data; }
   adminMessages(f: { channel?: string; status?: string; template?: string; limit?: number; cursor?: string } = {}): Promise<Paged<AdminMessageRow>> { return this.request('GET', '/api/admin/messages', { query: f as Query }); }
   async adminRetryMessage(id: string): Promise<void> { await this.request('POST', `/api/admin/messages/${id}/retry`, { body: {} }); }

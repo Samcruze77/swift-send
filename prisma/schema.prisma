@@ -308,6 +308,7 @@ model Business {
   deliveries         Delivery[]
   savedAddresses     SavedAddress[]
   shopifyConnections ShopifyConnection[]
+  wooConnections     WooConnection[]
   payoutAccounts     PayoutAccount[]
 
   // Timestamps
@@ -1611,6 +1612,140 @@ model ShopifySyncJob {
   nextAttemptAt DateTime          @default(now())
   lastError     String?
   createdAt     DateTime          @default(now())
+  doneAt        DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([linkId, createdAt])
+}
+
+// =============================================================================
+// Phase 3 Stage 7: WooCommerce integration (adapter on top of the merchant facade).
+// WooCommerce is self-hosted: there is no central app, so each store has its OWN credentials and its OWN webhook secret.
+// Everything secret is stored encrypted (AES-256-GCM, config/secretBox) and never returned by any API.
+// =============================================================================
+
+enum WooConnectionStatus {
+  ACTIVE
+  REVOKED // the store rejected our REST credentials (401): sync stops until the merchant reconnects
+  DISCONNECTED // the merchant or an administrator disconnected it
+}
+
+enum WooOrderMode {
+  SWIFTSEND_SHIPPING_ONLY // only orders whose shipping method matches `shippingMatch` become deliveries
+  ALL_PAID // every paid, shippable order with a Nigerian shipping address
+}
+
+enum WooReceiptStatus {
+  RECEIVED
+  DONE
+  IGNORED
+  NEEDS_ATTENTION
+  RETRY
+  DEAD
+}
+
+enum WooSyncStatus {
+  PENDING
+  DONE
+  SKIPPED
+  RETRY
+  DEAD
+}
+
+model WooConnection {
+  id                String              @id @default(uuid())
+  businessId        String
+  business          Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  siteUrl           String // canonical https origin (+ optional path prefix), validated and SSRF-checked before any outbound call
+  status            WooConnectionStatus @default(ACTIVE)
+  consumerKeyEnc    String? // REST API consumer key, AES-GCM box
+  consumerSecretEnc String? // REST API consumer secret, AES-GCM box
+  webhookSecretEnc  String? // per-connection secret used to verify X-WC-Webhook-Signature, AES-GCM box
+
+  mode               WooOrderMode @default(SWIFTSEND_SHIPPING_ONLY)
+  shippingMatch      String       @default("swiftsend") // case-insensitive substring of a shipping line method id/title
+  pickupAddress      String?
+  pickupLat          Float?
+  pickupLng          Float?
+  pickupZone         String?
+  pickupContactName  String?
+  pickupContactPhone String?
+  defaultWeightKg    Float        @default(1) // WooCommerce order payloads carry no product weights: one parcel of this weight per order
+  syncEnabled        Boolean      @default(true) // push tracking notes / completion back to the store
+  completeOnDelivery Boolean      @default(true) // set the order to "completed" when SwiftSend confirms delivery
+
+  webhookIds       Json? // topic -> WooCommerce webhook id
+  pausedUntil      DateTime? // the store asked us to slow down (429 / Retry-After): no calls before this time, persisted across restarts
+  lastWebhookAt    DateTime?
+  lastVerifiedAt   DateTime?
+  installedAt      DateTime  @default(now())
+  disconnectedAt   DateTime?
+  disconnectReason String?
+  createdByUserId  String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  orderLinks WooOrderLink[]
+  receipts   WooWebhookReceipt[]
+
+  @@index([businessId, status])
+  @@index([siteUrl, status])
+}
+
+model WooWebhookReceipt {
+  id            String           @id @default(uuid())
+  connectionId  String
+  connection    WooConnection    @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  businessId    String
+  dedupeKey     String // SHA-256 of the raw body: WooCommerce has no per-event id that is stable across its own retries, so identical bodies are one event
+  wcDeliveryId  String? // X-WC-Webhook-Delivery-ID (informational)
+  topic         String
+  status        WooReceiptStatus @default(RECEIVED)
+  payload       Json? // order payload while it still has to be processed; removed (PII) once processed
+  summary       Json? // minimal non-PII facts kept for operations
+  wooOrderId    String?
+  deliveryId    String?
+  attempts      Int              @default(0)
+  nextAttemptAt DateTime         @default(now())
+  lastError     String?
+  receivedAt    DateTime         @default(now())
+  processedAt   DateTime?
+
+  @@unique([connectionId, dedupeKey])
+  @@index([status, nextAttemptAt])
+  @@index([connectionId, receivedAt])
+}
+
+model WooOrderLink {
+  id                String        @id @default(uuid())
+  connectionId      String
+  connection        WooConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  businessId        String
+  wooOrderId        String
+  orderNumber       String?
+  deliveryId        String        @unique
+  lastSyncedStatus  String? // highest SwiftSend status already pushed to the store
+  cancelRequestedAt DateTime?
+  cancelOutcome     String? // APPLIED | REJECTED_NOT_CANCELLABLE
+  createdAt         DateTime      @default(now())
+
+  syncJobs WooSyncJob[]
+
+  @@unique([connectionId, wooOrderId])
+  @@index([businessId])
+}
+
+model WooSyncJob {
+  id            String        @id @default(uuid())
+  linkId        String
+  link          WooOrderLink  @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  targetStatus  String // lower-case SwiftSend status that triggered it
+  dedupeKey     String        @unique // <deliveryId>:<status>
+  status        WooSyncStatus @default(PENDING)
+  attempts      Int           @default(0)
+  nextAttemptAt DateTime      @default(now())
+  lastError     String?
+  createdAt     DateTime      @default(now())
   doneAt        DateTime?
 
   @@index([status, nextAttemptAt])

@@ -5,6 +5,7 @@ import { expireStaleOffers, reassignUnreachableRiders, retrySearching } from '..
 import { expireUnpaidDeliveries, failSearchTimeouts } from '../modules/deliveries/delivery.service';
 import { processDueMessages } from '../comms/notify.service';
 import { runShopifyMaintenance } from '../integrations/shopify/shopify.service';
+import { runWooMaintenance } from '../integrations/woocommerce/woo.service';
 import { processWebhooksNow, startWebhookDispatcher } from '../modules/webhooks/outbound';
 
 type Task = { name: string; run: () => Promise<number | void> };
@@ -25,6 +26,7 @@ export async function runMaintenanceOnce(): Promise<Record<string, number | stri
     { name: 'webhooks', run: async () => (await processWebhooksNow()).deliveries },
     { name: 'messagesSent', run: () => processDueMessages() },
     { name: 'shopify', run: () => runShopifyMaintenance() },
+    { name: 'woocommerce', run: () => runWooMaintenance() },
     ...extraTasks,
   ];
   for (const t of tasks) {

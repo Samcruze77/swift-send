@@ -275,3 +275,16 @@ Full description: `docs/SHOPIFY.md`. Summary:
 * **Not in `/v1`:** provider-facing and dashboard endpoints are not part of the public contract (documented in `docs/OPENAPI.md` surface map); `docs/openapi/v1.json` is unchanged.
 * **Verified locally** against a stand-in (`scripts/shopify-sandbox.mjs`): 14 unit + 53 integration tests. **Not verified** against a real Shopify store (see `docs/SHOPIFY.md`, "Verification status").
 * **Not started:** WooCommerce (Stage 7), multi-instance preparation (Stage 8), payouts (Stage 9).
+
+## Stage 7: WooCommerce integration
+
+Full description: `docs/WOOCOMMERCE.md`. Summary:
+
+* **Adapter on existing capabilities:** orders become deliveries through the merchant facade (`createMerchantDelivery`); status flows back through the transactional outbox (the same `registerOutboxConsumer` hook Shopify uses) into a durable `WooSyncJob` queue. No WooCommerce state machine; the engine does not import the integration. The Lagos location helpers moved to `integrations/adapters/lagos.ts` and are shared with Shopify.
+* **Schema:** migration `20261009090000_phase3_woocommerce_integration` adds `WooConnection` (with a partial unique index so a store has at most one ACTIVE connection), `WooWebhookReceipt`, `WooOrderLink`, `WooSyncJob`.
+* **What is different from Shopify:** no central app (merchant pastes REST keys, verified before anything is stored); a per-connection webhook secret with the connection id in the URL; body-hash de-duplication and a modification-time freshness check because WooCommerce sends no event id or timestamp; "paid" means Processing **and** a payment date (cash on delivery is not supported); one parcel per order at a configured default weight; write-back is limited to order notes, tracking meta and the Completed status because WooCommerce has no fulfilment API.
+* **Security:** keys and webhook secret encrypted with `secretBox`; two-layer SSRF protection for merchant-chosen store URLs (syntax check, then validation of the address the socket really connects to, no redirects); a signature for one store is never valid for another; only a 401 revokes (a 403 may be a security plugin); no credential in any response, log or audit entry.
+* **Admin:** the existing `integrations:manage` permission; the Integrations page now has a tab per platform; all privileged actions audited under the administrator.
+* **Not in `/v1`:** provider-facing and dashboard endpoints are not part of the public contract (surface map in `docs/OPENAPI.md`); `docs/openapi/v1.json` is unchanged.
+* **Verified locally** against a stand-in (`scripts/woocommerce-sandbox.mjs`): 19 unit + 56 integration tests. **Not verified** against a real WooCommerce store (see `docs/WOOCOMMERCE.md`, "Verification status").
+* **Not started:** multi-instance preparation (Stage 8), payouts (Stage 9).

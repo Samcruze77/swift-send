@@ -65,7 +65,7 @@ export function isPrivateAddress(ip: string): boolean {
   return true;
 }
 
-const allowPrivateTargets = () => !isProduction() && process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS === 'true';
+export const allowPrivateTargets = () => !isProduction() && process.env.ALLOW_PRIVATE_WEBHOOK_TARGETS === 'true';
 
 export async function assertSafeWebhookUrl(raw: string): Promise<URL> {
   let u: URL;

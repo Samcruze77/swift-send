@@ -28,6 +28,7 @@ const PUBLIC: Record<string, string> = {
   'POST /api/webhooks/:provider': 'authenticated by the provider signature over the raw body',
   'POST /api/integrations/shopify/webhooks': 'authenticated by Shopify\'s HMAC over the raw body (X-Shopify-Hmac-Sha256), checked before parsing',
   'GET /api/integrations/shopify/callback': 'OAuth redirect; authenticated by Shopify\'s query HMAC plus a single-use state bound to the starting business',
+  'POST /api/integrations/woocommerce/webhooks/:connectionId': 'authenticated by the per-connection WooCommerce HMAC (X-WC-Webhook-Signature) over the raw body, checked before parsing; unknown/inactive ids are a plain 401',
   'GET /openapi/v1.json': 'static OpenAPI description of the public /v1 contract; contains no secrets or internal endpoints',
   'GET /metrics': 'bearer METRICS_TOKEN, disabled in production if unset',
   'GET /api/metrics': 'bearer METRICS_TOKEN, disabled in production if unset',

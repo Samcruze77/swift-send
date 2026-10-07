@@ -5,8 +5,26 @@ import { Notice, fmtTime } from '../common/ui';
 import { Drawer, FilterBar, KV, LoadMore, PageHeader, ReasonDialog, Section, Select, StateBadge, Table, Td, TextFilter, Tr, useCursorList } from './adminUi';
 import type { ShopifyConnectionDetailDto } from '../../../packages/shared/src';
 
-/** Shopify connections across businesses: health, failures needing attention, and audited privileged actions. Tokens, secrets and order payloads are never returned by the API. */
+import { AdminWooCommerce } from './AdminWooCommerce';
+
+/** Integrations: one page, one tab per platform. Tokens, keys and secrets are never shown; actions here are audited under your name. */
 export const AdminIntegrations: React.FC = () => {
+  const [tab, setTab] = useState<'shopify' | 'woocommerce'>('shopify');
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Integrations" subtitle="Online stores connected by businesses. Credentials are never shown; actions here are audited under your name." />
+      <div className="flex gap-2" role="tablist" aria-label="Platform">
+        {([['shopify', 'Shopify'], ['woocommerce', 'WooCommerce']] as const).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === id ? 'bg-emerald-500/10 text-emerald-300' : 'text-slate-400 hover:text-white'}`}>{label}</button>
+        ))}
+      </div>
+      {tab === 'shopify' ? <AdminShopify /> : <AdminWooCommerce />}
+    </div>
+  );
+};
+
+/** Shopify connections across businesses: health, failures needing attention, and audited privileged actions. Tokens, secrets and order payloads are never returned by the API. */
+const AdminShopify: React.FC = () => {
   const [status, setStatus] = useState(''); const [q, setQ] = useState('');
   const list = useCursorList((cursor) => api.adminShopifyConnections({ status: status || undefined, q: q || undefined, cursor, limit: 30 }), [status, q]);
   const [open, setOpen] = useState<ShopifyConnectionDetailDto | null>(null);
@@ -17,7 +35,6 @@ export const AdminIntegrations: React.FC = () => {
   const attention = (c: { counts?: { receipts?: Record<string, number>; jobs?: Record<string, number> } }) => (c.counts?.receipts?.NEEDS_ATTENTION ?? 0) + (c.counts?.receipts?.DEAD ?? 0) + (c.counts?.jobs?.DEAD ?? 0);
   return (
     <div className="space-y-4">
-      <PageHeader title="Integrations" subtitle="Shopify stores connected by businesses. Credentials are never shown; actions here are audited under your name." />
       <FilterBar>
         <TextFilter value={q} onChange={setQ} placeholder="Search shop or business…" />
         <Select label="Status" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option>{['ACTIVE', 'REVOKED', 'DISCONNECTED'].map((x) => <option key={x} value={x}>{x.toLowerCase()}</option>)}</Select>

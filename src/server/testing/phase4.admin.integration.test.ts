@@ -49,6 +49,8 @@ const MATRIX: Row[] = [
   ['GET', '/messages/summary', ['comms:view']], ['GET', '/messages', ['comms:view']], ['POST', `/messages/${Z}/retry`, ['comms:manage'], {}],
   ['GET', '/integrations/shopify', ['integrations:manage']], ['GET', `/integrations/shopify/${Z}`, ['integrations:manage']], ['POST', `/integrations/shopify/${Z}/disconnect`, ['integrations:manage'], { reason: 'matrix probe' }],
   ['POST', `/integrations/shopify/receipts/${Z}/retry`, ['integrations:manage'], {}], ['POST', `/integrations/shopify/sync-jobs/${Z}/retry`, ['integrations:manage'], {}],
+  ['GET', '/integrations/woocommerce', ['integrations:manage']], ['GET', `/integrations/woocommerce/${Z}`, ['integrations:manage']], ['POST', `/integrations/woocommerce/${Z}/disconnect`, ['integrations:manage'], { reason: 'matrix probe' }],
+  ['POST', `/integrations/woocommerce/receipts/${Z}/retry`, ['integrations:manage'], {}], ['POST', `/integrations/woocommerce/sync-jobs/${Z}/retry`, ['integrations:manage'], {}],
   ['GET', '/audit-logs', ['audit:view']], ['GET', '/health', ['settings:manage']], ['GET', '/dispatch', ['dispatch:manage', 'delivery:manage']],
 ];
 

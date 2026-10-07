@@ -21,6 +21,7 @@
     "test": "node --import tsx --test --test-concurrency=1 \"src/**/*.test.ts\"",
     "dev:sandbox": "node scripts/paystack-sandbox.mjs",
     "dev:shopify-sandbox": "node scripts/shopify-sandbox.mjs",
+    "dev:woocommerce-sandbox": "node scripts/woocommerce-sandbox.mjs",
     "check:paystack": "tsx scripts/paystack-live-check.ts",
     "check:comms": "tsx scripts/comms-storage-live-check.ts",
     "openapi:generate": "tsx scripts/generate-openapi.ts",

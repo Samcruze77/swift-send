@@ -37,6 +37,7 @@ import { asyncHandler, errorHandler } from './http/errors';
 import { corsOrigins, isProduction } from './config/env';
 import { buildV1OpenApi } from './openapi/v1.openapi';
 import { shopifyBusinessRouter, shopifyProviderRouter } from './integrations/shopify/shopify.routes';
+import { wooBusinessRouter, wooProviderRouter } from './integrations/woocommerce/woo.routes';
 
 export function createApp(): Express {
   const app = express();
@@ -53,6 +54,7 @@ export function createApp(): Express {
   app.use('/api/deliveries/:id/proof', express.json({ limit: '3mb' }));
   // Shopify webhooks are read RAW by their own route (exact bytes for the HMAC, up to 1 MB); everything else uses the global JSON parser below.
   app.use('/api/integrations/shopify', shopifyProviderRouter);
+  app.use('/api/integrations/woocommerce', wooProviderRouter); // raw body too: the WooCommerce signature covers the exact bytes
   app.use(express.json({
     limit: '100kb',
     // Keep the exact bytes: webhook signatures are computed over the raw body.
@@ -122,6 +124,7 @@ export function createApp(): Express {
   app.use('/api/payments', paymentRouter);
   app.use('/api/track', publicTrackingRouter);
   app.use('/api/business/integrations/shopify', shopifyBusinessRouter);
+  app.use('/api/business/integrations/woocommerce', wooBusinessRouter);
   app.use('/api/business', businessRouter);
   app.use('/api/business', merchantDashboardRouter);
   app.use('/api/rider', riderWorkRouter);

@@ -311,3 +311,17 @@ export interface ShopifyReceiptDto { id: string; topic: string; status: string; 
 export interface ShopifySyncJobDto { id: string; status: string; targetStatus: string; attempts: number; nextAttemptAt: string; error: string | null; createdAt?: string; doneAt?: string | null; order?: { id: string; name: string | null }; deliveryId?: string; canRetry?: boolean }
 export interface ShopifyConnectionDetailDto extends ShopifyConnectionDto { receipts: ShopifyReceiptDto[]; failingSyncJobs: ShopifySyncJobDto[] }
 export interface ShopifySettingsPatch { mode?: ShopifyConnectionDto['mode']; shippingMatch?: string; syncEnabled?: boolean; pickup?: { address?: string; lat?: number; lng?: number; zone?: string | null; contactName?: string; contactPhone?: string } }
+
+// ---- WooCommerce integration (dashboard + admin). No key, secret or encrypted form of one is part of these shapes. ----
+export interface WooConnectionDto {
+  id: string; businessId: string; siteUrl: string; status: 'ACTIVE' | 'REVOKED' | 'DISCONNECTED'; mode: 'SWIFTSEND_SHIPPING_ONLY' | 'ALL_PAID'; shippingMatch: string; syncEnabled: boolean; completeOnDelivery: boolean; defaultWeightKg: number;
+  pickup: { address: string | null; lat: number | null; lng: number | null; zone: string | null; contactName: string | null; contactPhone: string | null };
+  installedAt: string | null; lastWebhookAt: string | null; lastVerifiedAt: string | null; pausedUntil: string | null; disconnectedAt: string | null; disconnectReason: string | null;
+  webhooks: { registered: string[]; missing: string[] }; hasCredentials: boolean;
+  counts?: { receipts?: Record<string, number>; jobs?: Record<string, number> };
+  business?: { id: string; businessName: string };
+}
+export interface WooReceiptDto { id: string; topic: string; status: string; wooOrderId: string | null; deliveryId: string | null; attempts: number; error: string | null; summary: unknown; receivedAt: string; processedAt: string | null; canRetry: boolean }
+export interface WooConnectionDetailDto extends WooConnectionDto { receipts: WooReceiptDto[]; failingSyncJobs: ShopifySyncJobDto[] }
+export interface WooConnectInput { siteUrl: string; consumerKey: string; consumerSecret: string }
+export interface WooSettingsPatch { mode?: WooConnectionDto['mode']; shippingMatch?: string; syncEnabled?: boolean; completeOnDelivery?: boolean; defaultWeightKg?: number; pickup?: { address?: string; lat?: number; lng?: number; zone?: string | null; contactName?: string; contactPhone?: string } }

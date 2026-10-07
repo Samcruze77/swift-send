@@ -5,6 +5,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { api, errText } from '../../services/sharedApi';
 import { ShopifyPanel } from './ShopifyPanel';
+import { WooCommercePanel } from './WooCommercePanel';
 import { Field, Notice, fmtTime, inputCls, usePolling } from '../common/ui';
 
 export const DevelopersPage: React.FC = () => {
@@ -33,6 +34,7 @@ export const DevelopersPage: React.FC = () => {
       )}
 
       <ShopifyPanel />
+      <WooCommercePanel />
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Card><CardHeader><CardTitle>API keys</CardTitle></CardHeader><CardContent className="p-4 space-y-3">
