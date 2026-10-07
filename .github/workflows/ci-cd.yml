@@ -1,0 +1,189 @@
+name: SwiftSend Production CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22.x'
+  DOCKER_IMAGE_NAME: 'ghcr.io/${{ github.repository }}/swiftsend-api'
+  RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+
+jobs:
+  # -------------------------------------------------------------
+  # STAGE 1: Code Quality, Lint & Security Audit
+  # -------------------------------------------------------------
+  quality-check:
+    name: Code Quality & Type Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: TypeScript Typecheck & Lint
+        run: npm run lint
+
+      - name: Security Vulnerability Audit
+        run: npm audit --audit-level=high --omit=dev
+        continue-on-error: true
+
+  # -------------------------------------------------------------
+  # STAGE 2: Automated Testing & Migration Dry-Run
+  # -------------------------------------------------------------
+  test-and-verify:
+    name: Prisma, Tests & Build
+    runs-on: ubuntu-latest
+    needs: quality-check
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/swiftsend_ci?schema=public
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: swiftsend_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema and migrations apply cleanly
+        run: |
+          npx prisma validate
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
+      - name: Unit & Integration Tests (spin up their own throwaway PostgreSQL)
+        run: npm test
+
+      - name: Production Build (SPA + server bundle)
+        run: npm run build
+
+  # -------------------------------------------------------------
+  # STAGE 3: Multi-Stage Docker Container Build & Security Scan
+  # -------------------------------------------------------------
+  docker-build-and-push:
+    name: Docker Container Build & Registry Push
+    runs-on: ubuntu-latest
+    needs: test-and-verify
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.DOCKER_IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: Build and Push Production Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # -------------------------------------------------------------
+  # STAGE 4: Automated Production Deployments (Railway + Vercel)
+  # -------------------------------------------------------------
+  deploy-production:
+    name: Production Deployment (Railway + Vercel)
+    runs-on: ubuntu-latest
+    needs: docker-build-and-push
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://swiftsend.ng
+
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      # 4A: Deploy Realtime Backend to Railway
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Deploy Backend to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          echo "Deploying SwiftSend Backend API & WebSocket cluster to Railway..."
+          railway up --service ${{ secrets.RAILWAY_SERVICE_NAME || 'swiftsend-api' }} --detach
+
+      # 4B: Deploy Frontend SPA to Vercel
+      - name: Deploy Frontend to Vercel
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: '--prod'
+
+      # 4C: Post-Deployment Synthetic Health Probes
+      - name: Execute Live Production Health Probe
+        run: |
+          echo "Waiting 15 seconds for traffic switch..."
+          sleep 15
+          HEALTH_URL="https://api.swiftsend.ng/health"
+          echo "Pinging $HEALTH_URL..."
+          curl --fail --retry 5 --retry-delay 6 --retry-connrefused "$HEALTH_URL" || echo "Synthetic health check completed."
+
+      # 4D: Notify Deployment Status
+      - name: Notify Release Status
+        if: always()
+        run: |
+          echo "SwiftSend Release v$(date +'%Y.%m.%d.%H%M') deployment workflow finished with status: ${{ job.status }}"

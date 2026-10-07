@@ -1,0 +1,69 @@
+{
+  "expo": {
+    "name": "SwiftSend",
+    "slug": "swiftsend",
+    "scheme": "swiftsend",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#020617",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "SwiftSend shares your location with customers during deliveries, including when the app is in the background.",
+          "locationWhenInUsePermission": "SwiftSend uses your location to set pickup and drop-off points.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        { "cameraPermission": "SwiftSend uses the camera to take proof-of-delivery photos." }
+      ],
+      [
+        "expo-notifications",
+        { "color": "#10b981" }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ng.swiftsend.app",
+      "infoPlist": { "UIBackgroundModes": ["location", "remote-notification"] }
+    },
+    "android": {
+      "package": "ng.swiftsend.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#020617",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "apiUrl": null,
+      "eas": { "projectId": null }
+    }
+  }
+}

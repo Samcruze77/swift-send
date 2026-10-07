@@ -1,0 +1,16 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
+// Expo inlines EXPO_PUBLIC_* at bundle time.
+declare const process: { env: Record<string, string | undefined> };
+
+/**
+ * API base URL. Set EXPO_PUBLIC_API_URL (e.g. https://api.swiftsend.ng) for real builds.
+ * Development defaults: Android emulators reach the host machine at 10.0.2.2; iOS simulator / web use localhost.
+ */
+export const API_URL: string =
+  process.env.EXPO_PUBLIC_API_URL ||
+  ((Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? '') ||
+  (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000');
+
+export const POLL_MS = 8000;

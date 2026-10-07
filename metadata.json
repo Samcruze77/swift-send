@@ -1,0 +1,6 @@
+{
+  "name": "SwiftSend - Lagos Dispatch Delivery SaaS",
+  "description": "Production-grade dispatch delivery SaaS platform for Lagos, Nigeria with real-time GPS tracking, distance-based pricing engine, Paystack/Flutterwave payments, and fleet management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

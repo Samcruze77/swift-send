@@ -1,0 +1,137 @@
+version: '3.8'
+
+services:
+  # ============================================================================
+  # SwiftSend Production API & Socket Cluster
+  # ============================================================================
+  api:
+    image: ghcr.io/swiftsend/swiftsend-api:latest
+    container_name: swiftsend_prod_api
+    restart: always
+    ports:
+      - "3000:3000"
+    deploy:
+      replicas: 1 # raise only after the Socket.io Redis adapter + Redis-backed rate limiting exist
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        delay: 10s
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      # Prisma connects straight to Postgres (PgBouncer transaction pooling needs ?pgbouncer=true plus a DIRECT_URL for migrations; add it when load requires).
+      - DATABASE_URL=postgresql://swiftsend_prod_user:${DATABASE_PASSWORD}@postgres:5432/swiftsend_prod?schema=public
+      # Secrets: generate each with  openssl rand -hex 48  (the API refuses to start with missing/short/equal values)
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+      - OTP_SECRET=${OTP_SECRET:?set OTP_SECRET}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
+      - PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY:?set PAYSTACK_SECRET_KEY}
+      - PUBLIC_APP_URL=${PUBLIC_APP_URL:?set PUBLIC_APP_URL}
+      # Shopify (optional): set BOTH to enable the integration; empty means disabled
+      - SHOPIFY_API_KEY=${SHOPIFY_API_KEY:-}
+      - SHOPIFY_API_SECRET=${SHOPIFY_API_SECRET:-}
+      # Communications: real providers by default; credentials are required (compose stops with a clear message if missing)
+      - EMAIL_PROVIDER=${EMAIL_PROVIDER:-resend}
+      - SMS_PROVIDER=${SMS_PROVIDER:-termii}
+      - PUSH_PROVIDER=${PUSH_PROVIDER:-expo}
+      - RESEND_API_KEY=${RESEND_API_KEY:?set RESEND_API_KEY (or change EMAIL_PROVIDER)}
+      - EMAIL_FROM=${EMAIL_FROM:?set EMAIL_FROM, e.g. SwiftSend <no-reply@swiftsend.ng>}
+      - TERMII_API_KEY=${TERMII_API_KEY:?set TERMII_API_KEY (or change SMS_PROVIDER)}
+      - TERMII_SENDER_ID=${TERMII_SENDER_ID:?set TERMII_SENDER_ID}
+      - EXPO_ACCESS_TOKEN=${EXPO_ACCESS_TOKEN:-}
+      # Object storage for proof photos (container disk is lost on redeploy, so local storage is refused in production)
+      - STORAGE_DRIVER=${STORAGE_DRIVER:-s3}
+      - S3_BUCKET=${S3_BUCKET:?set S3_BUCKET}
+      - S3_REGION=${S3_REGION:?set S3_REGION (auto for Cloudflare R2)}
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+      - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
+      - S3_ENDPOINT=${S3_ENDPOINT:-}
+      - CORS_ORIGINS=https://swiftsend.ng,https://app.swiftsend.ng
+      - TRUST_PROXY=1
+      - METRICS_TOKEN=${METRICS_TOKEN:?set METRICS_TOKEN}
+      - LOG_LEVEL=info
+      # REDIS_URL is intentionally NOT set: Redis is only required once more than one API replica runs
+      # (needs the Socket.io Redis adapter, planned for Phase 2). Until then keep replicas: 1.
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal_backend
+
+  # ============================================================================
+  # PostgreSQL 16 (Primary Transactional Store)
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: swiftsend_prod_db
+    restart: always
+    environment:
+      POSTGRES_DB: swiftsend_prod
+      POSTGRES_USER: swiftsend_prod_user
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - prod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swiftsend_prod_user -d swiftsend_prod"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2048M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "7"
+    networks:
+      - internal_backend
+
+  # Redis is optional (see the note on the api service). To enable it later, add a redis service and
+  # set REDIS_URL on the api service.
+
+volumes:
+      - prod_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 768M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+    networks:
+      - internal_backend
+
+volumes:
+  prod_pgdata:
+    driver: local
+    driver: local
+
+networks:
+  internal_backend:
+    driver: bridge

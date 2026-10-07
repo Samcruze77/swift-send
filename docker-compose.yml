@@ -1,0 +1,64 @@
+# LOCAL DEVELOPMENT services. Credentials below are throwaway development values for a database that is
+# only reachable from your machine; never reuse them anywhere else (see docker-compose.prod.yml for production).
+#
+#   docker compose up -d postgres        # PostgreSQL for `npm run dev`   (or `npm run db:dev` if you have no Docker)
+#   docker compose --profile redis up -d # also start Redis (only needed to test multi-instance behaviour)
+#   docker compose --profile app up --build   # run the production image locally (needs a filled-in .env)
+#
+# DATABASE_URL for the host-run API:  postgresql://swiftsend:swiftsend_dev@localhost:5432/swiftsend?schema=public
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: swiftsend_postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: swiftsend
+      POSTGRES_USER: swiftsend
+      POSTGRES_PASSWORD: swiftsend_dev
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swiftsend -d swiftsend"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # OPTIONAL. Nothing in Phase 1 requires Redis; it is only used for shared rider presence / Socket.io
+  # fan-out when several API instances run. Without REDIS_URL the API uses an in-process adapter.
+  redis:
+    profiles: ["redis"]
+    image: redis:7-alpine
+    container_name: swiftsend_redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # The production image, run locally. Reads secrets from .env (copy .env.example). Not started by default.
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: swiftsend_app
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://swiftsend:swiftsend_dev@postgres:5432/swiftsend?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:

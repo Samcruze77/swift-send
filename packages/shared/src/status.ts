@@ -1,0 +1,37 @@
+// Presentation helpers shared by web and mobile: one place defines how a delivery status reads to a human.
+import type { AuthUser, DeliveryStatus } from './types';
+
+export const STATUS_LABEL: Record<DeliveryStatus, string> = {
+  DRAFT: 'Draft', QUOTED: 'Quoted', CONFIRMED: 'Confirmed', PAYMENT_PENDING: 'Awaiting payment', PAID: 'Paid',
+  SEARCHING_FOR_RIDER: 'Finding a rider', RIDER_ASSIGNED: 'Rider assigned', RIDER_ACCEPTED: 'Rider on the way to pickup',
+  ARRIVED_AT_PICKUP: 'Rider at pickup', PICKED_UP: 'Package picked up', IN_TRANSIT: 'On the way to you',
+  ARRIVED_AT_DESTINATION: 'Rider has arrived', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', FAILED: 'Delivery failed',
+  RETURN_REQUIRED: 'Returning to sender', RETURNED: 'Returned', DISPUTED: 'Under review',
+};
+
+export type StatusTone = 'neutral' | 'progress' | 'success' | 'warning' | 'danger';
+
+export function statusTone(s: DeliveryStatus): StatusTone {
+  if (s === 'DELIVERED') return 'success';
+  if (s === 'CANCELLED' || s === 'FAILED') return 'danger';
+  if (s === 'RETURN_REQUIRED' || s === 'RETURNED' || s === 'DISPUTED' || s === 'PAYMENT_PENDING') return 'warning';
+  if (['RIDER_ACCEPTED', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DESTINATION'].includes(s)) return 'progress';
+  return 'neutral';
+}
+
+export const ACTIVE_STATUSES: DeliveryStatus[] = ['PAYMENT_PENDING', 'SEARCHING_FOR_RIDER', 'RIDER_ASSIGNED', 'RIDER_ACCEPTED', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DESTINATION', 'RETURN_REQUIRED'];
+export const isActive = (s: DeliveryStatus) => ACTIVE_STATUSES.includes(s);
+export const isLive = (s: DeliveryStatus) => ['RIDER_ACCEPTED', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DESTINATION'].includes(s);
+
+export const can = (user: Pick<AuthUser, 'permissions'> | null | undefined, permission: string) => !!user?.permissions?.includes(permission);
+export const canAny = (user: Pick<AuthUser, 'permissions'> | null | undefined, ...ps: string[]) => ps.some((p) => can(user, p));
+
+export const formatNgn = (n: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
+
+/** Which workspace a signed-in user lands in. Same rule for web and mobile. */
+export function homeFor(user: Pick<AuthUser, 'role' | 'permissions'>): 'rider' | 'customer' | 'business' | 'admin' {
+  if (user.role === 'RIDER') return 'rider';
+  if (user.role === 'CUSTOMER') return 'customer';
+  if (user.role === 'BUSINESS_OWNER' || user.role === 'BUSINESS_STAFF') return 'business';
+  return 'admin';
+}

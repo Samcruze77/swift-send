@@ -1,0 +1,1618 @@
+// SwiftSend - Production-Ready Enterprise Dispatch Logistics Database Schema
+// Dialect: PostgreSQL (Engineered for PostGIS spatial indexing & high-throughput logistics)
+// Location: Lagos, Nigeria & West Africa
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+// Canonical roles. Mirrors src/server/rbac/permissions.ts; permissions are resolved from the role in code.
+enum UserRole {
+  SUPER_ADMIN
+  OPERATIONS_ADMIN
+  DISPATCH_ADMIN
+  FINANCE_ADMIN
+  SUPPORT_ADMIN
+  ANALYTICS_ADMIN
+  BUSINESS_OWNER
+  BUSINESS_STAFF
+  RIDER
+  CUSTOMER
+}
+
+enum BusinessMemberRole {
+  OWNER
+  STAFF
+}
+
+enum BusinessType {
+  E_COMMERCE
+  RETAIL_STORE
+  PHARMACY_HEALTHCARE
+  RESTAURANT_FOOD
+  FASHION_APPAREL
+  CORPORATE_LEGAL
+  ELECTRONICS_GADGETS
+  FMCG_GROCERY
+  LOGISTICS_PARTNER
+  OTHER
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING_SUBMISSION
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum RiderStatus {
+  OFFLINE
+  AVAILABLE_ONLINE
+  ON_DELIVERY
+  ON_BREAK
+  EN_ROUTE_TO_STATION
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum VehicleType {
+  MOTORCYCLE_BOX // 100cc - 200cc Courier Box Bike (Lagos standard)
+  SCOOTER_BOX // Electric or small displacement scooter
+  CAR_SEDAN // Documents & small packages
+  VAN_CARGO // Bulky merchandise
+  BICYCLE_COURIER // Short radius intra-estate delivery
+}
+
+// Canonical lifecycle; transitions enforced by src/server/domain/delivery/deliveryStateMachine.ts
+enum DeliveryStatus {
+  DRAFT
+  QUOTED
+  CONFIRMED
+  PAYMENT_PENDING
+  PAID
+  SEARCHING_FOR_RIDER
+  RIDER_ASSIGNED
+  RIDER_ACCEPTED
+  ARRIVED_AT_PICKUP
+  PICKED_UP
+  IN_TRANSIT
+  ARRIVED_AT_DESTINATION
+  DELIVERED
+  CANCELLED
+  FAILED
+  RETURN_REQUIRED
+  RETURNED
+  DISPUTED
+}
+
+enum PackageCategory {
+  DOCUMENTS
+  ELECTRONICS
+  FOOD_PERISHABLE
+  FASHION_APPAREL
+  HEALTHCARE_PHARMA
+  HEAVY_PARCEL
+  LUXURY_VALUABLES
+  GENERAL_MERCHANDISE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  HELD_IN_ESCROW // Locked upon dispatch creation
+  RELEASED_TO_RIDER // Paid out to courier upon OTP verification
+  REFUND_PENDING // Refund requested at the provider, awaiting confirmation
+  REFUNDED_TO_MERCHANT // Refunded on cancellation/dispute
+  FAILED
+}
+
+enum PaymentGateway {
+  PAYSTACK
+  FLUTTERWAVE
+  WALLET_NGN
+  DIRECT_BANK_TRANSFER
+  CASH_ON_DELIVERY
+}
+
+enum TransactionType {
+  WALLET_TOPUP
+  ESCROW_HOLD
+  ESCROW_RELEASE
+  RIDER_PAYOUT
+  PLATFORM_COMMISSION
+  WITHDRAWAL_TO_BANK
+  REFUND
+  REFERRAL_BONUS
+  MANUAL_ADJUSTMENT
+  TOLL_REIMBURSEMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  REVERSED
+  CANCELLED
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  RESTRICTED
+  SUSPENDED
+}
+
+enum AddressType {
+  WAREHOUSE
+  STORE_BRANCH
+  OFFICE_HQ
+  RESIDENTIAL
+  CUSTOMER_DROPOFF
+  HUB_STATION
+}
+
+enum NotificationType {
+  ORDER_PLACED
+  RIDER_ASSIGNED
+  RIDER_EN_ROUTE
+  PACKAGE_PICKED_UP
+  IN_TRANSIT_UPDATE
+  ARRIVED_AT_DESTINATION
+  OTP_GENERATED
+  DELIVERY_SUCCESSFUL
+  ESCROW_HELD
+  ESCROW_RELEASED
+  WALLET_CREDITED
+  WALLET_DEBITED
+  KYC_STATUS_CHANGED
+  SYSTEM_ANNOUNCEMENT
+  SECURITY_ALERT
+}
+
+enum NotificationPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ReviewType {
+  BUSINESS_TO_RIDER
+  RIDER_TO_BUSINESS
+  RECIPIENT_TO_RIDER
+  CUSTOMER_TO_RIDER
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  RESOLVED_REFUNDED
+  RESOLVED_REJECTED
+  ESCALATED
+}
+
+// =============================================================================
+// CORE AUTH & USER MANAGEMENT
+// =============================================================================
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  phoneNumber     String    @unique
+  passwordHash    String?
+  fullName        String
+  role            UserRole  @default(CUSTOMER)
+  avatarUrl       String?
+  isActive        Boolean   @default(true)
+  isEmailVerified Boolean   @default(false)
+  isPhoneVerified Boolean   @default(false)
+  lastLoginAt     DateTime?
+  lastLoginIp     String?
+
+  // Profiles
+  business            Business? // business owned by this user
+  businessMemberships BusinessMember[]
+  customerDeliveries  Delivery[]       @relation("CustomerDeliveries")
+  rider               Rider?
+  adminProfile        AdminProfile?
+  wallet              Wallet?
+
+  // User Actions & Feeds
+  notifications     Notification[]
+  reviewsGiven      Review[]       @relation("ReviewsGiven")
+  reviewsReceived   Review[]       @relation("ReviewsReceived")
+  auditLogs         AuditLog[]     @relation("ActorAuditLogs")
+  disputesInitiated Dispute[]      @relation("DisputeInitiator")
+
+  // Authentication & Session Tokens
+  refreshTokens       RefreshToken[]
+  emailTokens         EmailVerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+  oauthAccounts       OAuthAccount[]
+  payments            Payment[]
+  pushDevices         PushDevice[]
+  savedAddresses      SavedAddress[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Soft Delete & Audit Fields
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  @@index([email])
+  @@index([phoneNumber])
+  @@index([role, isActive])
+  @@index([isDeleted])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// BUSINESS / MERCHANT ENTITY
+// =============================================================================
+
+model Business {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Business Profile
+  businessName String
+  businessType BusinessType @default(E_COMMERCE)
+  rcNumber     String? // CAC Corporate Affairs Commission Reg
+  taxId        String? // Tax Identification Number (TIN)
+  contactEmail String
+  contactPhone String
+  supportPhone String?
+  websiteUrl   String?
+  logoUrl      String?
+
+  // Physical Location & Default Hub
+  registeredAddress String
+  city              String  @default("Lagos")
+  state             String  @default("Lagos State")
+  primaryZoneId     String?
+  primaryZone       Zone?   @relation(fields: [primaryZoneId], references: [id])
+
+  // Verification & Credit Status
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  verificationNotes  String?
+  verifiedAt         DateTime?
+  verifiedByAdminId  String?
+  verifiedByAdmin    AdminProfile?      @relation("BusinessVerifier", fields: [verifiedByAdminId], references: [id])
+  isPostpaidAllowed  Boolean            @default(false)
+  creditLimitNgn     Decimal            @default(0.00) @db.Decimal(12, 2)
+
+  // Relationships
+  members            BusinessMember[]
+  branches           BusinessBranch[]
+  apiKeys            ApiKey[]
+  webhookEndpoints   WebhookEndpoint[]
+  wallet             Wallet?
+  deliveries         Delivery[]
+  savedAddresses     SavedAddress[]
+  shopifyConnections ShopifyConnection[]
+  payoutAccounts     PayoutAccount[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Soft Delete & Audit Fields
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  @@index([businessName])
+  @@index([rcNumber])
+  @@index([verificationStatus])
+  @@index([primaryZoneId])
+  @@index([isDeleted])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// DISPATCH RIDER ENTITY
+// =============================================================================
+
+model Rider {
+  id        String @id @default(uuid())
+  userId    String @unique
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  riderCode String @unique // e.g. "SWF-RD-1042"
+
+  // Identification & KYC Compliance (Nigeria / Lagos State)
+  ninHash              String? // National Identity Number (HMAC SHA256 hashed)
+  bvnHash              String? // Bank Verification Number (HMAC SHA256 hashed)
+  lasraaId             String? // Lagos State Residents Registration Agency ID
+  driversLicenseNo     String    @unique
+  driversLicenseExpiry DateTime?
+  driversLicenseUrl    String?
+  riderCardUrl         String? // LASG Ministry of Transportation Riders Card
+  insurancePolicyNo    String?
+  insuranceExpiry      DateTime?
+
+  // Vehicle Specifications
+  vehicleType      VehicleType @default(MOTORCYCLE_BOX)
+  vehicleMakeModel String      @default("Unspecified") // e.g. "TVS HLX 150", "Bajaj Boxer"
+  plateNumber      String      @unique // e.g. "KJA-492-XA"
+  vehicleColor     String?
+  vehicleYear      Int?
+
+  // Dispatch Availability & Operational State
+  status             RiderStatus        @default(OFFLINE)
+  isVerified         Boolean            @default(false)
+  verificationStatus VerificationStatus @default(PENDING_SUBMISSION)
+  verifiedAt         DateTime?
+  verifiedByAdminId  String?
+  verifiedByAdmin    AdminProfile?      @relation("RiderVerifier", fields: [verifiedByAdminId], references: [id])
+
+  // Quality of Service & Performance Metrics
+  rating         Float @default(5.00)
+  totalTrips     Int   @default(0)
+  completedTrips Int   @default(0)
+  cancelledTrips Int   @default(0)
+  acceptanceRate Float @default(100.00)
+  onTimeRate     Float @default(100.00)
+
+  // Real-Time Geospatial Telemetry (PostGIS-ready)
+  currentZoneId    String?
+  currentZone      Zone?     @relation(fields: [currentZoneId], references: [id])
+  currentLatitude  Float?
+  currentLongitude Float?
+  currentHeading   Float?    @default(0.0) // 0-360 degrees
+  currentSpeedKmh  Float?    @default(0.0)
+  batteryLevel     Int?      @default(100)
+  lastLocationAt   DateTime?
+  lastSeenAt       DateTime? // last heartbeat / location / availability signal; used to detect unreachable riders
+
+  // Relationships
+  deliveries     Delivery[]
+  assignments    DispatchAssignment[]
+  locationPings  RiderLocationHistory[]
+  payoutAccounts PayoutAccount[]
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Soft Delete & Audit Fields
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  @@index([status, isVerified])
+  @@index([plateNumber])
+  @@index([driversLicenseNo])
+  @@index([currentLatitude, currentLongitude])
+  @@index([currentZoneId])
+  @@index([isDeleted])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// DELIVERY REQUEST & SHIPMENT LIFECYCLE
+// =============================================================================
+
+model Delivery {
+  id                 String @id @default(uuid())
+  trackingNumber     String @unique // e.g. "SWF-LOS-2026-89421"
+  publicTrackingCode String @unique // Short tracking link code e.g. "C7X9A"
+
+  // Parties
+  // Exactly one of businessId (business account) or customerId (individual customer) owns a delivery
+  businessId        String?
+  business          Business?     @relation(fields: [businessId], references: [id])
+  customerId        String?
+  customer          User?         @relation("CustomerDeliveries", fields: [customerId], references: [id])
+  riderId           String?
+  rider             Rider?        @relation(fields: [riderId], references: [id])
+  assignedByAdminId String?
+  assignedByAdmin   AdminProfile? @relation("AdminOrderAssignment", fields: [assignedByAdminId], references: [id])
+
+  // Pickup Details
+  pickupAddress      String
+  pickupZoneId       String?
+  pickupZoneName     String?
+  pickupZone         Zone?   @relation("PickupZoneRel", fields: [pickupZoneId], references: [id])
+  pickupLandmark     String?
+  pickupLatitude     Float
+  pickupLongitude    Float
+  pickupSenderName   String
+  pickupSenderPhone  String
+  pickupInstructions String?
+
+  // Dropoff Details
+  dropoffAddress       String
+  dropoffZoneId        String?
+  dropoffZoneName      String?
+  dropoffZone          Zone?   @relation("DropoffZoneRel", fields: [dropoffZoneId], references: [id])
+  dropoffLandmark      String?
+  dropoffLatitude      Float
+  dropoffLongitude     Float
+  dropoffReceiverName  String
+  dropoffReceiverPhone String
+  dropoffInstructions  String?
+
+  // Package Specifications
+  category          PackageCategory @default(GENERAL_MERCHANDISE)
+  description       String
+  declaredValueNgn  Decimal?        @default(0.00) @db.Decimal(12, 2)
+  weightKg          Float           @default(1.0)
+  lengthCm          Float?
+  widthCm           Float?
+  heightCm          Float?
+  isFragile         Boolean         @default(false)
+  isPerishable      Boolean         @default(false)
+  isExpress         Boolean         @default(false)
+  requiresSignature Boolean         @default(false)
+  packagePhotoUrl   String?
+
+  // Routing & Dynamic Distance Metrics
+  distanceKm       Float
+  estimatedMinutes Int
+  crossesBridge    Boolean @default(false)
+  bridgeName       String? // e.g. "Third Mainland Bridge", "Lekki-Ikoyi Link"
+
+  // Financial Pricing Breakdown (Nigerian Naira - NGN)
+  baseFareNgn         Decimal @db.Decimal(10, 2)
+  distanceFareNgn     Decimal @db.Decimal(10, 2)
+  weightSurchargeNgn  Decimal @db.Decimal(10, 2)
+  bridgeTollNgn       Decimal @db.Decimal(10, 2)
+  expressSurchargeNgn Decimal @db.Decimal(10, 2)
+  surgeMultiplier     Float   @default(1.0)
+  discountNgn         Decimal @default(0.00) @db.Decimal(10, 2)
+  totalFareNgn        Decimal @db.Decimal(10, 2)
+  riderPayoutNgn      Decimal @db.Decimal(10, 2) // 85% net courier earnings
+  platformFeeNgn      Decimal @db.Decimal(10, 2) // 15% platform take-rate
+  taxNgn              Decimal @default(0.00) @db.Decimal(10, 2)
+
+  // Security Verification & Handover
+  otpVersion            Int     @default(0) // OTP is derived (HMAC) from id+version; never stored
+  deliveryAttempts      Int     @default(0)
+  proofOfDeliveryUrl    String? // Photo uploaded by rider upon arrival
+  recipientSignatureUrl String? // Digital signature on courier screen
+  recipientNotes        String?
+
+  // Status & Payment Lifecycle
+  status           DeliveryStatus @default(DRAFT)
+  paymentStatus    PaymentStatus  @default(PENDING)
+  paymentGateway   PaymentGateway @default(WALLET_NGN)
+  paymentReference String?        @unique
+
+  // Cancellation Metadata
+  cancellationReason String?
+  cancelledByUserId  String?
+  cancelledAt        DateTime?
+
+  // Relationships
+  milestones    DeliveryMilestone[]
+  payments      Payment[]
+  trackingPings RiderLocationHistory[]
+  transactions  Transaction[]
+  reviews       Review[]
+  disputes      Dispute[]
+
+  // Operational Timestamps
+  pickupScheduledAt  DateTime?
+  assignedAt         DateTime?
+  pickedUpAt         DateTime?
+  inTransitAt        DateTime?
+  arrivedAtDropoffAt DateTime?
+  deliveredAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  // Soft Delete & Audit Fields
+  deletedAt        DateTime?
+  isDeleted        Boolean   @default(false)
+  createdBy        String?
+  updatedBy        String?
+  deletedBy        String?
+  requestIpAddress String?
+
+  // Phase 2: provenance, merchant references, failure/return tracking, dispatch bookkeeping
+  source            DeliverySource       @default(WEB)
+  externalReference String? // merchant's own order id (unique per business)
+  metadata          Json? // merchant-supplied key/values (small)
+  apiKeyId          String?
+  branchId          String?
+  quoteId           String?
+  searchStartedAt   DateTime?
+  dispatchAttempts  Int                  @default(0)
+  failureReason     String?
+  failedAt          DateTime?
+  returnedAt        DateTime?
+  assignments       DispatchAssignment[]
+  proofs            ProofOfDelivery[]
+
+  @@unique([businessId, externalReference])
+  @@index([trackingNumber])
+  @@index([publicTrackingCode])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([businessId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([status, searchStartedAt])
+  @@index([riderId, status])
+  @@index([pickupZoneId])
+  @@index([dropoffZoneId])
+  @@index([isDeleted])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// DELIVERY TRACKING & TELEMETRY
+// =============================================================================
+
+model DeliveryMilestone {
+  id            String          @id @default(uuid())
+  deliveryId    String
+  delivery      Delivery        @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  status        DeliveryStatus
+  fromStatus    DeliveryStatus?
+  actorRole     String?
+  label         String // e.g. "Crossed Third Mainland Bridge to Island"
+  note          String?
+  latitude      Float?
+  longitude     Float?
+  proofPhotoUrl String?
+
+  recordedAt       DateTime @default(now())
+  recordedByUserId String?
+
+  @@index([deliveryId, recordedAt])
+  @@index([status])
+}
+
+model RiderLocationHistory {
+  id         String    @id @default(uuid())
+  riderId    String
+  rider      Rider     @relation(fields: [riderId], references: [id], onDelete: Cascade)
+  deliveryId String?
+  delivery   Delivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+
+  latitude       Float
+  longitude      Float
+  speedKmh       Float  @default(0.0)
+  headingDeg     Float  @default(0.0)
+  batteryLevel   Int?   @default(100)
+  accuracyMeters Float?
+
+  recordedAt DateTime @default(now())
+
+  @@index([riderId, recordedAt])
+  @@index([deliveryId, recordedAt])
+  @@index([recordedAt])
+}
+
+// =============================================================================
+// WALLETS & TRANSACTIONS (PAYMENT & ESCROW)
+// =============================================================================
+
+model Wallet {
+  id         String    @id @default(uuid())
+  userId     String?   @unique
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessId String?   @unique
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  currency          String  @default("NGN")
+  balanceNgn        Decimal @default(0.00) @db.Decimal(14, 2)
+  escrowLockedNgn   Decimal @default(0.00) @db.Decimal(14, 2)
+  pendingPayoutNgn  Decimal @default(0.00) @db.Decimal(14, 2)
+  lifetimeEarnedNgn Decimal @default(0.00) @db.Decimal(14, 2)
+  lifetimeSpentNgn  Decimal @default(0.00) @db.Decimal(14, 2)
+
+  // Concurrency Locking & Wallet Health
+  ledgerVersion   Int          @default(0) // Optimistic locking
+  status          WalletStatus @default(ACTIVE)
+  frozenReason    String?
+  frozenAt        DateTime?
+  frozenByAdminId String?
+
+  transactions Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+
+  @@index([userId])
+  @@index([status])
+  @@index([isDeleted])
+}
+
+model Transaction {
+  id         String    @id @default(uuid())
+  walletId   String
+  wallet     Wallet    @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  deliveryId String?
+  delivery   Delivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+
+  amountNgn        Decimal @db.Decimal(14, 2)
+  feeNgn           Decimal @default(0.00) @db.Decimal(10, 2)
+  netAmountNgn     Decimal @db.Decimal(14, 2)
+  balanceBeforeNgn Decimal @db.Decimal(14, 2)
+  balanceAfterNgn  Decimal @db.Decimal(14, 2)
+  currency         String  @default("NGN")
+
+  type    TransactionType
+  status  TransactionStatus @default(PENDING)
+  gateway PaymentGateway    @default(WALLET_NGN)
+
+  // Idempotency & Financial Auditing
+  reference         String    @unique // SwiftSend reference e.g. "SS-TX-98421"
+  externalReference String? // Paystack or Flutterwave reference
+  idempotencyKey    String?   @unique
+  narration         String
+  gatewayResponse   Json?
+  settledAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  initiatedByUserId String?
+  approvedByAdminId String?
+  ipAddress         String?
+
+  @@index([walletId, createdAt])
+  @@index([deliveryId])
+  @@index([reference])
+  @@index([externalReference])
+  @@index([type, status])
+  @@index([createdAt])
+}
+
+model PayoutAccount {
+  id         String    @id @default(uuid())
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  riderId    String?
+  rider      Rider?    @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  bankName      String // e.g. "Access Bank", "Zenith Bank", "Wema Bank"
+  bankCode      String // 3-digit CBN bank code e.g. "044", "057"
+  accountNumber String // 10-digit NUBAN
+  accountName   String // Verified name returned by Paystack/Flutterwave
+  recipientCode String? // Gateway sub-account recipient ID
+  isDefault     Boolean @default(true)
+  isVerified    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+
+  @@index([accountNumber, bankCode])
+  @@index([businessId])
+  @@index([riderId])
+}
+
+// =============================================================================
+// SAVED ADDRESSES (BUSINESS HUBS & FREQUENT DROPOFFS)
+// =============================================================================
+
+model SavedAddress {
+  id         String    @id @default(uuid())
+  // Exactly one owner: a business (shared by its members) or an individual user (customer). Enforced by a CHECK constraint.
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  label              String // e.g. "Main Ikeja Warehouse", "Lekki Boutique"
+  addressType        AddressType @default(WAREHOUSE)
+  streetAddress      String
+  zoneName           String // e.g. "Ikeja GRA", "Victoria Island"
+  landmark           String?
+  latitude           Float
+  longitude          Float
+  contactPersonName  String
+  contactPersonPhone String
+  deliveryNotes      String?
+
+  isDefaultPickup  Boolean @default(false)
+  isDefaultDropoff Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+
+  @@index([businessId])
+  @@index([userId])
+  @@index([addressType])
+  @@index([isDeleted])
+}
+
+// =============================================================================
+// REVIEWS & REPUTATION SYSTEM
+// =============================================================================
+
+model Review {
+  id         String   @id @default(uuid())
+  deliveryId String
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  reviewerId String
+  reviewer   User     @relation("ReviewsGiven", fields: [reviewerId], references: [id])
+  revieweeId String
+  reviewee   User     @relation("ReviewsReceived", fields: [revieweeId], references: [id])
+
+  reviewType ReviewType @default(BUSINESS_TO_RIDER)
+  rating     Int // 1 to 5 Stars
+  comment    String?
+  tags       String[] // e.g. ["Punctual", "Careful Handling", "Polite"]
+
+  isPublic        Boolean   @default(true)
+  isFlagged       Boolean   @default(false)
+  responseComment String?
+  respondedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+
+  @@unique([deliveryId, reviewType])
+  @@index([deliveryId])
+  @@index([reviewerId])
+  @@index([revieweeId])
+  @@index([rating])
+  @@index([isDeleted])
+}
+
+// =============================================================================
+// NOTIFICATIONS SYSTEM
+// =============================================================================
+
+model Notification {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title    String
+  message  String
+  type     NotificationType     @default(SYSTEM_ANNOUNCEMENT)
+  priority NotificationPriority @default(MEDIUM)
+  linkUrl  String?
+  metadata Json?
+
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  sentViaSms  Boolean   @default(false)
+  sentViaPush Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+
+  @@index([userId, isRead])
+  @@index([type])
+  @@index([createdAt])
+  @@index([isDeleted])
+}
+
+// =============================================================================
+// ADMIN MANAGEMENT & AUDITING
+// =============================================================================
+
+model AdminProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  employeeCode String    @unique // e.g. "SWF-ADM-004"
+  department   String    @default("Operations")
+  permissions  String[] // Reserved for per-user permission overrides; authorization currently derives from User.role
+  isActive     Boolean   @default(true)
+  lastActiveAt DateTime?
+
+  // Admin Operational Relationships
+  verifiedBusinesses Business[] @relation("BusinessVerifier")
+  verifiedRiders     Rider[]    @relation("RiderVerifier")
+  assignedDeliveries Delivery[] @relation("AdminOrderAssignment")
+  resolvedDisputes   Dispute[]  @relation("DisputeResolver")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+  createdBy String?
+  updatedBy String?
+
+  @@index([userId])
+  @@index([isActive])
+  @@index([isDeleted])
+}
+
+model AuditLog {
+  id      String  @id @default(uuid())
+  actorId String?
+  actor   User?   @relation("ActorAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+
+  entityName String // e.g. "Delivery", "Wallet", "PricingRule"
+  entityId   String // ID of the modified entity
+  action     String // e.g. "CREATE", "STATUS_CHANGE", "ESCROW_OVERRIDE"
+  oldValues  Json? // Snapshot before mutation
+  newValues  Json? // Snapshot after mutation
+  ipAddress  String?
+  userAgent  String?
+  requestId  String?
+  metadata   Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([entityName, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// LOGISTICS GEOGRAPHY, PRICING & DISPUTES
+// =============================================================================
+
+model Zone {
+  id               String   @id @default(uuid())
+  name             String   @unique // e.g. "Ikeja", "Victoria Island", "Lekki Phase 1"
+  region           String // "MAINLAND" or "ISLAND"
+  latitude         Float
+  longitude        Float
+  radiusKm         Float    @default(5.0)
+  popularLandmarks String[]
+  isActive         Boolean  @default(true)
+
+  businesses        Business[]
+  riders            Rider[]
+  pickupDeliveries  Delivery[] @relation("PickupZoneRel")
+  dropoffDeliveries Delivery[] @relation("DropoffZoneRel")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+
+  @@index([region])
+  @@index([isActive])
+}
+
+model PricingRule {
+  id                      String  @id @default(uuid())
+  zoneName                String  @unique // "Lagos Central", "Island", "Mainland"
+  baseFareNgn             Decimal @default(800.00) @db.Decimal(10, 2)
+  perKmRateNgn            Decimal @default(150.00) @db.Decimal(10, 2)
+  perKgOver2kgNgn         Decimal @default(100.00) @db.Decimal(10, 2)
+  bridgeCrossingSurcharge Decimal @default(600.00) @db.Decimal(10, 2)
+  rainSurgeMultiplier     Float   @default(1.25)
+  trafficSurgeMultiplier  Float   @default(1.15)
+  isActive                Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  updatedByAdminId String?
+
+  @@index([zoneName])
+  @@index([isActive])
+}
+
+model Dispute {
+  id              String        @id @default(uuid())
+  deliveryId      String
+  delivery        Delivery      @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  initiatorId     String
+  initiator       User          @relation("DisputeInitiator", fields: [initiatorId], references: [id])
+  resolverAdminId String?
+  resolverAdmin   AdminProfile? @relation("DisputeResolver", fields: [resolverAdminId], references: [id])
+
+  reason            String
+  evidencePhotoUrls String[]
+  status            DisputeStatus @default(OPEN)
+  resolutionNotes   String?
+  refundAmountNgn   Decimal?      @db.Decimal(12, 2)
+
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  deletedAt DateTime?
+  isDeleted Boolean   @default(false)
+
+  @@index([deliveryId])
+  @@index([initiatorId])
+  @@index([status])
+  @@index([isDeleted])
+}
+
+// =============================================================================
+// AUTHENTICATION & SECURITY TOKENS
+// =============================================================================
+
+model RefreshToken {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash     String    @unique // SHA256 of the issued refresh token
+  tokenFamily   String // Unique ID per login session for reuse detection
+  isRevoked     Boolean   @default(false)
+  revokedAt     DateTime?
+  revokedReason String? // "LOGOUT", "ROTATED", "SUSPICIOUS_REUSE"
+
+  deviceIp   String?
+  userAgent  String?
+  deviceInfo String? // Browser/OS client descriptor
+
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([tokenFamily])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model EmailVerificationToken {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String    @unique // Cryptographic hash of the verification token
+  otpCode   String? // 6-digit numeric OTP alternative for mobile SMS/Email
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  ipAddress String?
+  userAgent String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+model OAuthAccount {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  provider          String // "GOOGLE", "APPLE"
+  providerAccountId String // Sub from Google OpenID Connect
+  accessToken       String?   @db.Text
+  refreshToken      String?   @db.Text
+  idToken           String?   @db.Text
+  tokenType         String?
+  scope             String?
+  expiresAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// =============================================================================
+// BUSINESS TEAM MEMBERSHIP (business_users)
+// =============================================================================
+
+model BusinessMember {
+  id         String             @id @default(uuid())
+  businessId String
+  business   Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String             @unique // a user belongs to at most one business
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       BusinessMemberRole @default(STAFF)
+  createdAt  DateTime           @default(now())
+
+  @@index([businessId])
+}
+
+// =============================================================================
+// IDEMPOTENCY & INBOUND WEBHOOK DEDUPLICATION
+// =============================================================================
+
+// Scoped by caller so one tenant can never replay or read another's keys.
+model IdempotencyKey {
+  id             String   @id @default(uuid())
+  scope          String // "user:<id>" now; "business:<id>"/"apikey:<id>" for external integrations
+  key            String
+  requestHash    String // SHA-256 of method+path+body; same key with a different payload is rejected
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+
+  @@unique([scope, key])
+  @@index([createdAt])
+}
+
+model PaymentWebhookEvent {
+  id          String    @id @default(uuid())
+  provider    String // "PAYSTACK" | "FLUTTERWAVE"
+  eventKey    String // provider event type + reference
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([provider, eventKey])
+}
+
+// =============================================================================
+// PAYMENTS (provider-agnostic; Paystack today, Flutterwave/others behind the same interface)
+// =============================================================================
+
+enum PaymentPurpose {
+  WALLET_TOPUP
+  DELIVERY
+}
+
+// Money is only treated as received when the PROVIDER says so (verify API or signed webhook): never the browser.
+enum PaymentRecordStatus {
+  INITIALIZED
+  PENDING
+  SUCCESS
+  FAILED
+  ABANDONED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model Payment {
+  id        String              @id @default(uuid())
+  reference String              @unique // our reference, sent to the provider
+  provider  String // "PAYSTACK" | "FLUTTERWAVE"
+  purpose   PaymentPurpose
+  status    PaymentRecordStatus @default(INITIALIZED)
+  amountNgn Decimal             @db.Decimal(14, 2)
+  currency  String              @default("NGN")
+
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  businessId String?
+  walletId   String? // wallet credited by a top-up
+  deliveryId String?
+  delivery   Delivery? @relation(fields: [deliveryId], references: [id])
+
+  providerTransactionId String?
+  authorizationUrl      String?
+  accessCode            String?
+  channel               String?
+  failureReason         String?
+  refundedNgn           Decimal @default(0.00) @db.Decimal(14, 2)
+  rawResponse           Json? // last provider payload, kept for audit/dispute
+
+  initiatedAt DateTime  @default(now())
+  paidAt      DateTime?
+  verifiedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  refunds Refund[]
+
+  @@index([userId, createdAt])
+  @@index([businessId, createdAt])
+  @@index([deliveryId])
+  @@index([status])
+}
+
+model Refund {
+  id                String       @id @default(uuid())
+  reference         String       @unique // deterministic per cause, e.g. RFD-<deliveryId>: a refund can only be requested once
+  paymentId         String
+  payment           Payment      @relation(fields: [paymentId], references: [id])
+  amountNgn         Decimal      @db.Decimal(14, 2)
+  status            RefundStatus @default(PENDING)
+  reason            String
+  providerRefundId  String?
+  attempts          Int          @default(0)
+  nextAttemptAt     DateTime     @default(now())
+  lastError         String?
+  initiatedByUserId String?
+  rawResponse       Json?
+  processedAt       DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([paymentId])
+  @@index([status, nextAttemptAt])
+}
+
+// =============================================================================
+// DISPATCH (assignment history + invariants)
+// =============================================================================
+
+enum DeliverySource {
+  WEB
+  MOBILE
+  API
+}
+
+enum AssignmentStatus {
+  OFFERED // sent to the rider, awaiting accept/reject until expiresAt
+  ACCEPTED // rider is working the job
+  REJECTED // rider declined
+  EXPIRED // offer timed out
+  REVOKED // taken back: rider went unavailable / admin reassigned
+  CANCELLED // delivery cancelled while assigned
+  COMPLETED // job finished (delivered / returned / failed after pickup)
+}
+
+// Every offer ever made for a delivery is kept (full assignment history).
+// Two unique "active key" columns give database-level guarantees, independent of application code:
+//   activeDeliveryKey = deliveryId  while OFFERED/ACCEPTED -> at most ONE live assignment per delivery
+//   activeRiderKey    = riderId     while OFFERED/ACCEPTED -> a rider can hold at most ONE live assignment
+// Both are NULL once the assignment ends (NULLs never collide in a unique index).
+model DispatchAssignment {
+  id                String           @id @default(uuid())
+  deliveryId        String
+  delivery          Delivery         @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  riderId           String
+  rider             Rider            @relation(fields: [riderId], references: [id])
+  attempt           Int
+  status            AssignmentStatus @default(OFFERED)
+  strategy          String
+  score             Float? // strategy-specific ranking value (nearest strategy: km to pickup)
+  offeredAt         DateTime         @default(now())
+  expiresAt         DateTime
+  respondedAt       DateTime?
+  endedAt           DateTime?
+  reason            String?
+  activeDeliveryKey String?          @unique
+  activeRiderKey    String?          @unique
+
+  @@index([deliveryId, offeredAt])
+  @@index([riderId, status])
+  @@index([status, expiresAt])
+}
+
+// =============================================================================
+// PROOF OF DELIVERY
+// =============================================================================
+
+enum ProofType {
+  PICKUP_PHOTO
+  DELIVERY_PHOTO
+  SIGNATURE
+}
+
+model ProofOfDelivery {
+  id               String    @id @default(uuid())
+  deliveryId       String
+  delivery         Delivery  @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  type             ProofType
+  storageKey       String // key in the FileStorage backend (never a client-supplied path)
+  mimeType         String
+  sizeBytes        Int
+  capturedByUserId String
+  latitude         Float?
+  longitude        Float?
+  createdAt        DateTime  @default(now())
+
+  @@index([deliveryId, createdAt])
+}
+
+// =============================================================================
+// QUOTES (price lock)
+// =============================================================================
+
+model DeliveryQuote {
+  id           String    @id @default(uuid())
+  userId       String
+  businessId   String?
+  request      Json // normalised pickup/dropoff/weight/express the price was computed for
+  pricing      Json
+  totalFareNgn Decimal   @db.Decimal(10, 2)
+  expiresAt    DateTime
+  usedAt       DateTime?
+  deliveryId   String?   @unique
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([businessId, createdAt])
+}
+
+// =============================================================================
+// TRANSACTIONAL OUTBOX (domain events written in the same transaction as the change)
+// =============================================================================
+
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  type        String // e.g. "delivery.status_changed"
+  deliveryId  String?
+  businessId  String?
+  payload     Json
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([processedAt, createdAt])
+  @@index([businessId, createdAt])
+}
+
+// =============================================================================
+// BUSINESS BRANCHES
+// =============================================================================
+
+model BusinessBranch {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name         String
+  address      String
+  zoneName     String?
+  landmark     String?
+  latitude     Float
+  longitude    Float
+  contactName  String
+  contactPhone String
+  notes        String?
+  isDefault    Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([businessId, isActive])
+}
+
+// =============================================================================
+// MERCHANT API KEYS (business_api_keys)
+// =============================================================================
+
+// Key format:  ssk_<live|test>_<prefix>_<secret>.  Only a SHA-256 hash of the full key is stored; the key is shown once.
+// Every request authenticated with a key is bound to exactly one business (the tenant).
+model ApiKey {
+  id              String    @id @default(uuid())
+  businessId      String
+  business        Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name            String
+  prefix          String    @unique
+  keyHash         String
+  scopes          String[] // deliveries:read, deliveries:write, quotes:write, webhooks:manage, account:read
+  lastUsedAt      DateTime?
+  lastUsedIp      String?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+
+  @@index([businessId])
+}
+
+// =============================================================================
+// OUTBOUND MERCHANT WEBHOOKS
+// =============================================================================
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCESS
+  DEAD // gave up after the last retry; can be replayed manually
+}
+
+model WebhookEndpoint {
+  id                  String            @id @default(uuid())
+  businessId          String
+  business            Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  url                 String
+  description         String?
+  events              String[] // empty = all events
+  secretEnc           String // AES-256-GCM encrypted signing secret (see secretBox)
+  isActive            Boolean           @default(true)
+  disabledAt          DateTime?
+  disabledReason      String?
+  consecutiveFailures Int               @default(0)
+  lastSuccessAt       DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  deliveries          WebhookDelivery[]
+
+  @@index([businessId, isActive])
+}
+
+// One row per business event (the merchant-visible "event history").
+model WebhookEvent {
+  id         String            @id // evt_<random>: stable id merchants use to de-duplicate
+  businessId String
+  type       String
+  deliveryId String?
+  payload    Json
+  outboxId   String?           @unique // source outbox row: fan-out is idempotent
+  createdAt  DateTime          @default(now())
+  deliveries WebhookDelivery[]
+
+  @@index([businessId, createdAt])
+  @@index([deliveryId])
+}
+
+// One row per (event, endpoint) with retry bookkeeping.
+model WebhookDelivery {
+  id             String                @id @default(uuid())
+  eventId        String
+  event          WebhookEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  endpointId     String
+  endpoint       WebhookEndpoint       @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  businessId     String
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  nextAttemptAt  DateTime              @default(now())
+  lastStatusCode Int?
+  lastError      String?
+  lastAttemptAt  DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime              @default(now())
+  attemptLogs    WebhookAttempt[]
+
+  @@unique([eventId, endpointId])
+  @@index([status, nextAttemptAt])
+  @@index([businessId, createdAt])
+}
+
+model WebhookAttempt {
+  id              String          @id @default(uuid())
+  deliveryId      String
+  delivery        WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  attemptNumber   Int
+  statusCode      Int?
+  durationMs      Int?
+  error           String?
+  responseSnippet String?
+  createdAt       DateTime        @default(now())
+
+  @@index([deliveryId, attemptNumber])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 3: communications. Messages are queued durably and sent by a worker through swappable providers.
+// Secrets (OTP codes, reset tokens) are NEVER stored here: sensitive messages are rendered at send time or sent inline.
+// ---------------------------------------------------------------------------------------------
+enum MessageChannel {
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  FAILED
+  DEAD
+  SKIPPED
+}
+
+model OutboundMessage {
+  id                String         @id @default(uuid())
+  channel           MessageChannel
+  userId            String?
+  recipient         String
+  template          String
+  data              Json?
+  dedupeKey         String?        @unique
+  status            MessageStatus  @default(PENDING)
+  attempts          Int            @default(0)
+  nextAttemptAt     DateTime       @default(now())
+  provider          String?
+  providerMessageId String?
+  lastError         String?
+  sentAt            DateTime?
+  createdAt         DateTime       @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+}
+
+model PushDevice {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique
+  platform   String
+  appVersion String?
+  isActive   Boolean  @default(true)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([userId, isActive])
+}
+
+// =============================================================================
+// SHOPIFY INTEGRATION (Phase 3, stage 6). A Shopify shop is NOT a SwiftSend business: a connection links ONE shop to ONE business.
+// Credentials: the Admin API access token is stored encrypted (AES-256-GCM, config/secretBox). Webhooks are verified with the
+// SwiftSend app's client secret (environment), so no webhook secret is stored per shop.
+// =============================================================================
+
+enum ShopifyConnectionStatus {
+  ACTIVE
+  REVOKED // Shopify told us the token/app is gone (401/403, app/uninstalled): sync stops until reconnected
+  DISCONNECTED // the merchant or an administrator disconnected it
+}
+
+enum ShopifyOrderMode {
+  SWIFTSEND_SHIPPING_ONLY // only orders whose shipping line matches `shippingMatch` become deliveries
+  ALL_PAID // every paid order with a shipping address
+}
+
+enum ShopifyReceiptStatus {
+  RECEIVED // verified and stored, waiting to be processed
+  DONE // processed
+  IGNORED // valid but not applicable (unsupported state, not a SwiftSend order, unsupported topic)
+  NEEDS_ATTENTION // cannot proceed without a person (unmappable address, insufficient wallet funds, ...)
+  RETRY // transient failure; will be retried with backoff
+  DEAD // retries exhausted
+}
+
+enum ShopifySyncStatus {
+  PENDING
+  DONE
+  SKIPPED
+  RETRY
+  DEAD
+}
+
+model ShopifyConnection {
+  id             String                  @id @default(uuid())
+  businessId     String
+  business       Business                @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  shopDomain     String // exactly <name>.myshopify.com (validated before any outbound call)
+  status         ShopifyConnectionStatus @default(ACTIVE)
+  accessTokenEnc String? // AES-256-GCM box; never returned by any API
+  scopes         String[]
+  apiVersion     String
+
+  mode               ShopifyOrderMode @default(SWIFTSEND_SHIPPING_ONLY)
+  shippingMatch      String           @default("swiftsend") // case-insensitive substring of a shipping line code/title/source
+  pickupAddress      String?
+  pickupLat          Float?
+  pickupLng          Float?
+  pickupZone         String?
+  pickupContactName  String?
+  pickupContactPhone String?
+  syncEnabled        Boolean          @default(true) // push fulfilment/tracking updates back to Shopify
+
+  webhookIds       Json? // topic -> Shopify webhook subscription id
+  pausedUntil      DateTime? // Shopify rate limit: no calls for this shop before this time (persisted across restarts)
+  lastWebhookAt    DateTime?
+  installedAt      DateTime  @default(now())
+  disconnectedAt   DateTime?
+  disconnectReason String?
+  createdByUserId  String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  orderLinks ShopifyOrderLink[]
+  receipts   ShopifyWebhookReceipt[]
+
+  @@index([businessId, status])
+  @@index([shopDomain, status])
+}
+
+model ShopifyInstallState {
+  id         String    @id @default(uuid())
+  stateHash  String    @unique // SHA-256 of the random `state` sent to Shopify (the raw value is never stored)
+  businessId String
+  userId     String
+  shopDomain String
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+model ShopifyWebhookReceipt {
+  id             String               @id @default(uuid())
+  webhookId      String               @unique // X-Shopify-Webhook-Id: identity of the delivery, de-duplicates retries and replays
+  eventId        String? // X-Shopify-Event-Id
+  topic          String
+  shopDomain     String
+  connectionId   String?
+  connection     ShopifyConnection?   @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  businessId     String?
+  status         ShopifyReceiptStatus @default(RECEIVED)
+  payload        Json? // order payload while it still has to be processed; removed (PII) once processed
+  summary        Json? // minimal non-PII facts kept for operations
+  shopifyOrderId String?
+  deliveryId     String?
+  attempts       Int                  @default(0)
+  nextAttemptAt  DateTime             @default(now())
+  lastError      String?
+  triggeredAt    DateTime?
+  receivedAt     DateTime             @default(now())
+  processedAt    DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([connectionId, receivedAt])
+  @@index([shopDomain, receivedAt])
+}
+
+model ShopifyOrderLink {
+  id                   String            @id @default(uuid())
+  connectionId         String
+  connection           ShopifyConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  businessId           String
+  shopifyOrderId       String
+  orderName            String?
+  deliveryId           String            @unique
+  shopifyFulfillmentId String?
+  lastSyncedStatus     String? // highest SwiftSend status already pushed to Shopify
+  cancelRequestedAt    DateTime?
+  cancelOutcome        String? // APPLIED | REJECTED_NOT_CANCELLABLE
+  createdAt            DateTime          @default(now())
+
+  syncJobs ShopifySyncJob[]
+
+  @@unique([connectionId, shopifyOrderId])
+  @@index([businessId])
+}
+
+model ShopifySyncJob {
+  id            String            @id @default(uuid())
+  linkId        String
+  link          ShopifyOrderLink  @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  targetStatus  String // lower-case SwiftSend status that triggered it
+  dedupeKey     String            @unique // <deliveryId>:<status>
+  status        ShopifySyncStatus @default(PENDING)
+  attempts      Int               @default(0)
+  nextAttemptAt DateTime          @default(now())
+  lastError     String?
+  createdAt     DateTime          @default(now())
+  doneAt        DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([linkId, createdAt])
+}
