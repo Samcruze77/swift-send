@@ -1,7 +1,7 @@
 # Phase 3 (in progress): real-service readiness
 
 Scope so far: **Stage 1** (Paystack validation tooling), **Stage 2** (communications + object storage) and **Stage 3** (mobile product + its backend).
-Stage 3 (mobile product) is implemented in code (see below). Stages 4-9 (admin portal, OpenAPI, Shopify, WooCommerce, multi-instance prep, payouts) are **not started**.
+Stage 3 (mobile product) is implemented in code (see below). Stages 4-7 (admin portal, OpenAPI, Shopify, WooCommerce) are implemented and described in their own sections below; Stages 8-9 (multi-instance prep, payouts) are **not started**.
 
 Legend: **VERIFIED LOCALLY** = automated tests against real PostgreSQL and local HTTP stand-ins.
 **UNVERIFIED** = code exists but has never talked to the real vendor / device.
@@ -109,7 +109,7 @@ Running either script without credentials fails fast (paystack: exits 2) or repo
 | Resend / Termii / Expo adapters | request shape verified against local stand-ins only; **UNVERIFIED** against the vendors: needs Resend key + verified sending domain, Termii key + approved sender ID, a real Expo push token from a device |
 | S3 driver | SigV4 verified against AWS's published test vector and a signature-checking stand-in; **UNVERIFIED** against a real bucket (also confirms `If-None-Match` support) |
 | Proof storage authorization | VERIFIED LOCALLY |
-| Android / device behaviour (GPS, camera, push, secure store, navigation, UI) | **UNVERIFIED**: no Android SDK/emulator/device has been available; Stage 3 is code-complete only (see the Stage 3 and closeout sections) |
+| Android / device behaviour (GPS, camera, push, secure store, navigation, UI) | **PARTLY VERIFIED** on an Android 14 emulator (Windows): the debug build installs and runs, customer sign-in, home and delivery tracking screens work against the local API, and three device-only defects were found and fixed (see `docs/ANDROID.md`). Rider flows, background GPS, camera, push, payments and the release build remain **UNVERIFIED** |
 
 ## Stage 3: mobile product (one Expo app, role-aware: CUSTOMER and RIDER)
 

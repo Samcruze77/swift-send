@@ -3,7 +3,7 @@
 Lagos dispatch / delivery platform: customers, businesses, riders and administrators on one API-first backend.
 Originally prototyped in Google AI Studio; this repository keeps that application and builds the production
 foundation around it. Architecture, roadmap and security review: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[docs/PHASE1_SECURITY_REVIEW.md](docs/PHASE1_SECURITY_REVIEW.md), [docs/PHASE2.md](docs/PHASE2.md), [docs/PHASE3.md](docs/PHASE3.md), [docs/OPENAPI.md](docs/OPENAPI.md) (public API spec: `docs/openapi/v1.json`, served at `/openapi/v1.json`), [docs/SHOPIFY.md](docs/SHOPIFY.md) (Shopify integration), [docs/WOOCOMMERCE.md](docs/WOOCOMMERCE.md) (WooCommerce integration) (payments, dispatch, tracking, merchant API, mobile).
+[docs/PHASE1_SECURITY_REVIEW.md](docs/PHASE1_SECURITY_REVIEW.md), [docs/PHASE2.md](docs/PHASE2.md), [docs/PHASE3.md](docs/PHASE3.md), [docs/OPENAPI.md](docs/OPENAPI.md) (public API spec: `docs/openapi/v1.json`, served at `/openapi/v1.json`), [docs/SHOPIFY.md](docs/SHOPIFY.md) (Shopify integration), [docs/WOOCOMMERCE.md](docs/WOOCOMMERCE.md) (WooCommerce integration), [docs/ANDROID.md](docs/ANDROID.md) (Android emulator on Windows) (payments, dispatch, tracking, merchant API, mobile).
 
 **Stack:** React 19 + Vite + Tailwind (SPA) · Express + Socket.io · PostgreSQL via Prisma · Redis (optional) · Expo/React Native app in `apps/mobile` · shared client in `packages/shared`.
 

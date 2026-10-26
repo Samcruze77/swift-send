@@ -36,11 +36,13 @@ async function startServer() {
   const app = createApp();
 
   // Vite dev middleware, or the built SPA in production. Registered after /api so API 404s stay JSON.
-  if (!isProduction()) {
+  // SERVE_SPA=false starts the API without any web front end (in development this skips the Vite dev server and saves RAM
+  // when only the mobile app or tests need the API).
+  if (!isProduction() && process.env.SERVE_SPA !== 'false') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
     app.use(vite.middlewares);
-  } else if (process.env.SERVE_SPA !== 'false') {
+  } else if (isProduction() && process.env.SERVE_SPA !== 'false') {
     app.use(express.static(STATIC_DIR));
     app.get('*', (_req: Request, res: Response) => res.sendFile(path.join(STATIC_DIR, 'index.html')));
   }

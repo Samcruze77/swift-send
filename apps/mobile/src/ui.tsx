@@ -85,7 +85,13 @@ export function usePoll<T>(load: () => Promise<T>, intervalMs = POLL_MS, deps: u
 }
 
 export const ngn = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
-export const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+// Most timestamps are ISO strings, but delivery milestones arrive from the API already formatted for display ("16:57 WAT"): show those as given
+// instead of "Invalid Date" (found on an Android emulator).
+export const when = (iso: string | null | undefined) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+};
 
 /** Seconds remaining until an ISO timestamp (server time is authoritative: the offer is also enforced server-side). */
 export function useCountdown(iso: string | null | undefined): number {
