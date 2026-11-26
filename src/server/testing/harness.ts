@@ -103,6 +103,7 @@ export async function startHarness(): Promise<Harness> {
     stop: async () => {
       await sandbox.stop();
       await sockets.close();
+      server.closeAllConnections(); // keep-alive sockets from fetch() must not hold the server (and the test process) open
       await new Promise<void>((r) => server.close(() => r()));
       await prisma.$disconnect();
       await db.stop();
