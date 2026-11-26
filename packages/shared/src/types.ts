@@ -14,6 +14,8 @@ export interface AuthUser {
   /** Permissions granted by the role. For routing/UI only: the server enforces access independently. */
   permissions: string[];
   isEmailVerified: boolean;
+  /** Proven by SMS code; required to see packages addressed to this number. */
+  isPhoneVerified?: boolean;
   avatarUrl?: string | null;
   businessId?: string;
   businessName?: string;
@@ -137,6 +139,19 @@ export interface TrackingDto {
   pickup: { lat: number; lng: number; address: string };
   dropoff: { lat: number; lng: number; address: string };
   history: Array<{ status: string; label: string; at: string }>;
+  /** The rider's recorded trail for this delivery while it is live (oldest first). */
+  path?: Array<{ lat: number; lng: number; at: string }>;
+}
+
+/** A package someone else is sending TO the signed-in customer (matched on their verified phone number). */
+export interface IncomingDelivery {
+  id: string; trackingNumber: string; status: DeliveryStatus; createdAt: string;
+  from: string; pickupZone: string | null; dropoffAddress: string; receiverName: string;
+  /** The code to give the rider on arrival; present once the parcel is picked up. */
+  deliveryOtp: string | null;
+}
+export interface IncomingDeliveryDetail extends IncomingDelivery {
+  tracking: Omit<TrackingDto, 'rider'> & { rider: { name: string; plate: string; vehicle: string; phone: string } | null };
 }
 
 export interface ReceiptDto {

@@ -1,6 +1,6 @@
 // SwiftSend Authentication Express Router
 //   Public (by design): signup, login, refresh, logout, forgot/reset-password, verify-email, google
-//   Authenticated:      GET /me, POST /resend-verification
+//   Authenticated:      GET /me, POST /resend-verification, POST /phone/send-code, POST /phone/verify
 //   Permission-gated:   /admin-only (dispatch:manage), /rider-only (rider:self)
 import { Router, Response } from 'express';
 import { AuthController } from './auth.controller';
@@ -22,6 +22,8 @@ authRouter.post('/google', authRateLimiter(15, 20), asyncHandler(AuthController.
 
 authRouter.post('/resend-verification', asyncHandler(authenticateToken), authRateLimiter(15, 3), asyncHandler(AuthController.resendVerification));
 authRouter.get('/me', asyncHandler(authenticateToken), asyncHandler(AuthController.me));
+authRouter.post('/phone/send-code', asyncHandler(authenticateToken), authRateLimiter(15, 3), asyncHandler(AuthController.sendPhoneCode));
+authRouter.post('/phone/verify', asyncHandler(authenticateToken), authRateLimiter(15, 10), asyncHandler(AuthController.verifyPhone));
 
 // Permission-gated probes used by the in-app session inspector.
 authRouter.get(

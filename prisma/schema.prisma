@@ -239,6 +239,7 @@ model User {
   // Authentication & Session Tokens
   refreshTokens       RefreshToken[]
   emailTokens         EmailVerificationToken[]
+  phoneCodes          PhoneVerificationCode[]
   passwordResetTokens PasswordResetToken[]
   oauthAccounts       OAuthAccount[]
   payments            Payment[]
@@ -1004,6 +1005,22 @@ model EmailVerificationToken {
   @@index([userId])
   @@index([tokenHash])
   @@index([expiresAt])
+}
+
+/// One-time SMS code proving the account holder controls their phone number. Only the SHA-256 of the code is stored;
+/// a code is bound to the number it was sent to, expires, and is attempt-limited.
+model PhoneVerificationCode {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String // the number the code was sent to (verification only counts if the account still has this number)
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model PasswordResetToken {

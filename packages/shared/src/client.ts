@@ -5,7 +5,7 @@
 //   * pass `tokens`     -> this client attaches the bearer token and refreshes it once on 401 (the mobile app,
 //                          with a secure-storage backed TokenStore). Refresh is single-flight because refresh tokens
 //                          are single-use on the server.
-import type {
+import type { IncomingDelivery, IncomingDeliveryDetail,
   ApiKeyDto, AssignmentDto, AuthUser, BranchDto, BusinessProfile, CreateDeliveryRequest, CreateDeliveryResult, DeliveryDto,
   DeliveryFilters, DeliveryListResult, DispatchBoard, FleetRider, PaymentDto, ProofDto, PublicTracking, QuoteDto, RatingDto,
   LocationPing, LocationResultDto, NotificationDto, SavedAddressDto, SavedAddressInput, ZoneDto,
@@ -58,14 +58,22 @@ export class ApiClient {
     return f(this.opts.baseUrl + path, { ...init, headers });
   }
 
-  private async refreshTokens(): Promise<Tokens | null> {
+  /**
+   * Returns a usable token set after a 401 on `usedAccessToken`.
+   * Single-flight: the in-progress promise is recorded synchronously, before any await, so concurrent 401s (several
+   * polls expiring together) share ONE refresh. A refresh token is single-use, so a second parallel refresh is
+   * rejected by the server (409) and used to sign the user out (found on the Android emulator).
+   * A 401 that arrives after another request already rotated the tokens just retries with the stored ones.
+   */
+  private refreshTokens(usedAccessToken?: string | null): Promise<Tokens | null> {
     const store = this.opts.tokens;
-    if (!store) return null;
+    if (!store) return Promise.resolve(null);
     if (this.refreshing) return this.refreshing;
-    const current = await store.get();
-    if (!current?.refreshToken) return null;
     this.refreshing = (async () => {
       try {
+        const current = await store.get();
+        if (!current?.refreshToken) return null;
+        if (usedAccessToken && current.accessToken && current.accessToken !== usedAccessToken) return current; // already refreshed
         const res = await this.send('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: current.refreshToken }) }, null);
         if (!res.ok) return null;
         const json = await res.json();
@@ -87,7 +95,7 @@ export class ApiClient {
     let tokens = store ? await store.get() : null;
     let res = await this.send(url, init, tokens?.accessToken ?? null);
     if (res.status === 401 && store && tokens) {
-      const fresh = await this.refreshTokens();
+      const fresh = await this.refreshTokens(tokens.accessToken);
       if (!fresh) { await store.clear(); this.opts.onSessionExpired?.(); } else res = await this.send(url, init, fresh.accessToken);
     }
     let json: any = null;
@@ -101,7 +109,7 @@ export class ApiClient {
     const store = this.opts.tokens;
     const tokens = store ? await store.get() : null;
     let res = await this.send(path, { method: 'GET' }, tokens?.accessToken ?? null);
-    if (res.status === 401 && store && tokens) { const f = await this.refreshTokens(); if (f) res = await this.send(path, { method: 'GET' }, f.accessToken); }
+    if (res.status === 401 && store && tokens) { const f = await this.refreshTokens(tokens.accessToken); if (f) res = await this.send(path, { method: 'GET' }, f.accessToken); }
     if (!res.ok) throw new ApiError(res.status, 'REQUEST_FAILED', `Download failed (${res.status}).`);
     return res.blob();
   }
@@ -273,5 +281,10 @@ export class ApiClient {
   adminAuditLogs(f: { q?: string; action?: string; entityName?: string; actorId?: string; from?: string; to?: string; limit?: number; cursor?: string } = {}): Promise<{ data: AuditRow[]; nextCursor: string | null }> { return this.request('GET', '/api/admin/audit-logs', { query: f as Query }); }
 
   // ---------------------------------------------------------------- public (no auth)
+  // ---- receiving packages (phone-verified customers) ----
+  async sendPhoneCode(): Promise<{ message: string; alreadyVerified?: boolean; verificationPreview?: { otpCode: string } }> { return this.request('POST', '/api/auth/phone/send-code', { body: {} }); }
+  async verifyPhone(code: string): Promise<{ message: string }> { return this.request('POST', '/api/auth/phone/verify', { body: { code } }); }
+  async incoming(): Promise<IncomingDelivery[]> { return (await this.request<{ data: IncomingDelivery[] }>('GET', '/api/deliveries/incoming')).data; }
+  async incomingDelivery(id: string): Promise<IncomingDeliveryDetail> { return (await this.request<{ data: IncomingDeliveryDetail }>('GET', `/api/deliveries/incoming/${encodeURIComponent(id)}`)).data; }
   async publicTracking(code: string): Promise<PublicTracking> { return (await this.request<{ data: PublicTracking }>('GET', `/api/track/${encodeURIComponent(code)}`)).data; }
 }

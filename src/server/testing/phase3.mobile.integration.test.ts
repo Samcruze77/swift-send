@@ -282,6 +282,29 @@ describe('Mobile API contract (through the shared ApiClient the app uses)', () =
     assert.equal(c.expired, 1);
   });
 
+  it('refresh stays single-flight with an ASYNC token store (like phone secure storage) and a late 401 does not sign the user out', async () => {
+    // Regression (Android emulator): three polls expired together; the store read was awaited before the in-flight
+    // refresh was recorded, so two refreshes raced, the second got 409 (refresh token already used) and the app signed out.
+    const { resetRateLimits } = await import('../auth/auth.middleware'); resetRateLimits();
+    let tokens: Tokens | null = null; let expired = 0; let refreshCalls = 0;
+    const slow = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 15));
+    const counting = (url: string, init?: RequestInit) => { if (url.endsWith('/api/auth/refresh')) refreshCalls++; return fetch(url, init); };
+    const api = new ApiClient({ baseUrl: h.baseUrl, fetchImpl: counting as any, tokens: { get: () => slow(tokens), set: async (t) => { await slow(null); tokens = t; }, clear: async () => { tokens = null; } }, onSessionExpired: () => { expired++; } });
+    await api.login('customer@swiftsend.test', 'SwiftSend2026!');
+    tokens = { ...tokens!, accessToken: 'garbage' };
+    const out = await Promise.all([api.me(), api.wallet(), api.notifications({ limit: 1 })]);
+    assert.equal(out[0].email, 'customer@swiftsend.test');
+    assert.equal(refreshCalls, 1, 'three concurrent 401s -> exactly one refresh');
+    assert.equal(expired, 0);
+    assert.ok(tokens);
+    // A request that left with an older access token and got its 401 after the refresh finished reuses the new tokens
+    // instead of spending the (now rotated) refresh token again.
+    const now = tokens!;
+    const reused = await (api as any).refreshTokens('an-older-access-token');
+    assert.equal(reused.accessToken, now.accessToken);
+    assert.equal(refreshCalls, 1, 'no second refresh');
+  });
+
   it('customer + rider journey: create, offer, accept, GPS, proof, OTP, receipt, rating, devices, notifications', async () => {
     const { resetRateLimits } = await import('../auth/auth.middleware'); resetRateLimits();
     await kit.onlyRiders([R.babatunde]);

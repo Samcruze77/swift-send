@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { isLive } from '@swiftsend/shared';
+import { isActive, isLive } from '@swiftsend/shared';
 import { Screen, Card, Button, Field, StatusPill, Notice, usePoll, s, colors, ngn, when } from '../../src/ui';
 import { useSession } from '../../src/session';
 import { checkoutAndVerify } from '../../src/pay';
-import { openCall, openNavigation } from '../../src/nav';
+import { openCall } from '../../src/nav';
+import { LiveMap, Timeline } from '../../src/map';
 
 function Stars({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   return (
@@ -63,18 +64,28 @@ export default function DeliveryDetailScreen() {
             })} />
           ) : null}
 
-          {data?.tracking ? (
-            <Card style={{ borderColor: colors.emerald }}>
-              <Text style={s.h2}>Live tracking</Text>
-              <Text style={s.text}>{data.tracking.rider ? `${data.tracking.rider.name} · ${data.tracking.rider.vehicle} ${data.tracking.rider.plate}` : 'Waiting for a rider'}</Text>
-              <Text style={s.muted}>ETA about {data.tracking.etaMinutes} min</Text>
-              {data.tracking.location ? (
-                <>
-                  <Text style={s.muted}>Rider at {data.tracking.location.lat.toFixed(4)}, {data.tracking.location.lng.toFixed(4)} · updated {when(data.tracking.location.updatedAt)}</Text>
-                  <Button title="View rider on map" variant="outline" onPress={() => openNavigation(data.tracking!.location!.lat, data.tracking!.location!.lng)} />
-                </>
-              ) : <Text style={s.muted}>Rider location not available yet.</Text>}
-              {data.tracking.rider?.phone ? <Button title="Call rider" variant="outline" onPress={() => openCall(data.tracking!.rider!.phone)} /> : null}
+          {isOwner && isActive(d.canonicalStatus) && d.canonicalStatus !== 'PAYMENT_PENDING' ? (
+            <Card style={{ borderColor: data?.tracking?.live ? colors.emerald : colors.border }}>
+              <View style={s.row}>
+                <Text style={s.h2}>{data?.tracking?.live ? 'Live tracking' : 'Route'}</Text>
+                {data?.tracking?.live ? <Text style={{ color: colors.emerald, fontSize: 12, fontWeight: '700' }}>ETA ~{data.tracking.etaMinutes} min</Text> : null}
+              </View>
+              <LiveMap
+                pickup={{ lat: d.pickupLat, lng: d.pickupLng }}
+                dropoff={{ lat: d.dropoffLat, lng: d.dropoffLng }}
+                rider={data?.tracking?.location ? { lat: data.tracking.location.lat, lng: data.tracking.location.lng, heading: data.tracking.location.heading } : null}
+                path={data?.tracking?.path}
+              />
+              <Text style={s.muted}>● blue pickup · ● red drop-off{data?.tracking?.location ? ` · rider updated ${when(data.tracking.location.updatedAt)}` : ''}</Text>
+              {data?.tracking?.rider ? (
+                <View style={[s.row, { marginTop: 4 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.text}>{data.tracking.rider.name}</Text>
+                    <Text style={s.muted}>{data.tracking.rider.vehicle} · {data.tracking.rider.plate} · ★ {data.tracking.rider.rating.toFixed(1)}</Text>
+                  </View>
+                  {data.tracking.rider.phone ? <Button title="Call" variant="outline" onPress={() => openCall(data.tracking!.rider!.phone)} /> : null}
+                </View>
+              ) : <Text style={s.muted}>{data?.tracking?.live ? "Waiting for the rider's location." : 'We are finding you a rider. The map goes live once a rider accepts.'}</Text>}
             </Card>
           ) : null}
 
@@ -86,8 +97,8 @@ export default function DeliveryDetailScreen() {
           </Card>
 
           <Card>
-            <Text style={s.h2}>History</Text>
-            {d.milestones.map((m, i) => <Text key={i} style={s.muted}>{when(m.timestamp)} · {m.label ?? m.status}</Text>)}
+            <Text style={s.h2}>Shipment progress</Text>
+            <Timeline steps={d.milestones.map((m) => ({ label: m.label ?? m.status, at: m.completed ? m.timestamp : null, done: m.completed, current: m.current }))} />
           </Card>
 
           {isOwner && d.allowedNextStatuses.includes('CANCELLED') ? <Button title="Cancel delivery" variant="danger" onPress={() => act(() => api.cancelDelivery(d.id, 'Cancelled from mobile'), 'Cancelled')} /> : null}

@@ -31,6 +31,8 @@ export async function render(template: string, d: Data): Promise<Rendered> {
       const lines = [`Hi ${esc(d.name)}, your SwiftSend verification code is <b>${esc(d.otp)}</b>.`, `Or open <a href="${esc(d.link)}">this link</a>. It expires in 24 hours.`];
       return { subject: 'Verify your SwiftSend email', title: 'Verify your email', text: `Hi ${d.name}, your SwiftSend verification code is ${d.otp}. Or open ${d.link} (expires in 24 hours).`, html: wrap('Verify your email', lines) };
     }
+    case 'auth.verify_phone':
+      return { title: 'Verify your phone', text: `Your SwiftSend phone verification code is ${d.otp}. It expires in 10 minutes. Do not share it.` };
     case 'auth.password_reset': {
       const lines = [`Hi ${esc(d.name)}, use <a href="${esc(d.link)}">this link</a> to reset your SwiftSend password. It expires in 60 minutes.`, 'If you did not ask for this, ignore this email; your password is unchanged.'];
       return { subject: 'Reset your SwiftSend password', title: 'Reset your password', text: `Hi ${d.name}, reset your SwiftSend password: ${d.link} (expires in 60 minutes). If you did not ask for this, ignore this email.`, html: wrap('Reset your password', lines) };

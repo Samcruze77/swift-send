@@ -75,6 +75,18 @@ Driven through the UI with `adb`, each step confirmed on screen and, where noted
 * The emulator is slow on 8 GB: allow 10-30 seconds for each screen, and expect occasional "System UI isn't responding" dialogs.
 * The AOSP "default" image used here includes Camera and Gallery apps, so the camera path can be tested; it has no Google Play services.
 
+## Native modules and the short-path build
+
+`react-native-webview` (the customer live map) is a native module, so adding it needs a rebuilt APK; a Metro reload is not enough. Its codegen step fails when Gradle runs from the `subst R:` drive ("this and base files have different roots", because autolinking resolves the module to its real `C:` path). Build from the real path instead; the long-path problem the `R:` drive solved is already handled by `buildStagingDirectory file('C:/b')` in the generated `android/app/build.gradle`.
+
+## Customer flows (customer accounts, dev database, 2026-11-26)
+
+Verified on the emulator: live map tracking for the sender, Receive booking, phone verification and the Incoming list/detail for a new unverified customer, and Track a code. Rider movement was simulated by posting GPS pings to `/api/rider/location` from a local script. See `docs/PHASE3.md` ("Customer app: send / receive packages, live map tracking") for the defects found and fixed.
+
+* `adb shell input text` types a literal backslash if `!` is escaped; quote the text instead (`'SwiftSend2026!'`).
+* Android Back on a screen with no keyboard open goes back a screen (or closes the app at the root), so use it to dismiss the keyboard only while one is showing.
+* Scripted logins share the API's per-address login limit with the emulator (both arrive from 127.0.0.1 through `adb reverse`); restarting the dev API clears it.
+
 ## Not yet verified
 
 Push notifications (no push device was registered: this image has no Google Play services and no FCM credentials or EAS project id are configured; needs a Google APIs image or a physical device), wallet top-up and checkout, the release build and signing (a release build also needs an https `EXPO_PUBLIC_API_URL`, because only debug builds allow cleartext HTTP), reject-offer and history/profile screens beyond Earnings, tablet and other screen sizes, and any iOS build (needs macOS or a cloud build service such as EAS Build).

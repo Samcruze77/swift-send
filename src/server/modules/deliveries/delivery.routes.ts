@@ -25,7 +25,7 @@ import { prisma } from '../../db/prisma';
 import { hashRequest, readIdempotencyKey, runIdempotent } from '../../idempotency/idempotency';
 import { serializeDelivery } from './delivery.mapper';
 import {
-  adminAssign, addProof, changeStatus, createDelivery, createQuote, getDelivery, getReceipt, getRating, getTracking, listDeliveries,
+  adminAssign, addProof, changeStatus, createDelivery, createQuote, getDelivery, getIncoming, getReceipt, getRating, getTracking, listDeliveries, listIncoming,
   listFiltersSchema, listProofs, parseCreateDelivery, parseQuote, payDelivery, proofSchema, rateDelivery, ratingSchema, readProofFile,
   resetOtp, respondToOffer, verifyOtp,
 } from './delivery.service';
@@ -59,6 +59,17 @@ deliveryRouter.post('/', requirePermission('delivery:create'), asyncHandler(asyn
   });
   if (result.replayed) res.setHeader('Idempotent-Replay', 'true');
   res.status(result.status).json(result.body);
+}));
+
+// Packages other people are sending TO the signed-in customer (verified phone number match). Declared before '/:id'.
+const customerOnly = (req: AuthenticatedRequest) => { if (req.user!.role !== 'CUSTOMER') throw new HttpError(403, 'FORBIDDEN', 'Incoming packages are for customer accounts.'); };
+deliveryRouter.get('/incoming', requireAnyPermission(...READ), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  customerOnly(req);
+  res.json({ success: true, data: await listIncoming(req.user!) });
+}));
+deliveryRouter.get('/incoming/:id', requireAnyPermission(...READ), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  customerOnly(req);
+  res.json({ success: true, data: await getIncoming(req.user!, req.params.id) });
 }));
 
 deliveryRouter.get('/:id', requireAnyPermission(...READ), asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

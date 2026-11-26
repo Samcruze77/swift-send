@@ -17,7 +17,7 @@ import { DeliveryStatus, normalizeLegacyStatus, TransitionActor } from '../../do
 import { calculateDeliveryFare } from '../../../services/pricingEngine';
 import { Actor, deliveryScope, isOwnerOf, transitionActorFor } from './access';
 import { deliveryInclude } from './delivery.mapper';
-import { MAX_OTP_ATTEMPTS, otpMatches } from './otp';
+import { MAX_OTP_ATTEMPTS, deriveOtp, otpMatches } from './otp';
 import { resolveZone } from './zones';
 import { Ctx, DeliveryRow, applyTransition } from './transitions';
 import { creditRiderPayout, getOrCreateWallet, holdEscrow, refundEscrow, releaseEscrowToRider, walletOwnerFor } from '../wallet/wallet.service';
@@ -696,7 +696,18 @@ export async function getReceipt(actor: Actor, idOrTracking: string) {
 }
 
 export async function getTracking(actor: Actor, idOrTracking: string) {
-  const d = await getDelivery(actor, idOrTracking);
+  return trackingFor(await getDelivery(actor, idOrTracking));
+}
+
+const TRAIL_POINTS = 300;
+/** The rider's recorded trail for this delivery (oldest first), for drawing the route travelled on a map. Only while live. */
+async function trailFor(deliveryId: string) {
+  const pts = await prisma.riderLocationHistory.findMany({ where: { deliveryId }, orderBy: { recordedAt: 'desc' }, take: TRAIL_POINTS, select: { latitude: true, longitude: true, recordedAt: true } });
+  return pts.reverse().map((p) => ({ lat: p.latitude, lng: p.longitude, at: p.recordedAt.toISOString() }));
+}
+
+/** Tracking view shared by the paying customer and the verified receiver. Never includes payment or account data. */
+async function trackingFor(d: Awaited<ReturnType<typeof getDelivery>>) {
   const live = LIVE_STATUSES.includes(d.status);
   const rider = d.rider && ['RIDER_ASSIGNED', ...LIVE_STATUSES].includes(d.status) ? d.rider : null;
   const showLoc = live && rider && rider.currentLatitude != null && rider.currentLongitude != null;
@@ -711,7 +722,68 @@ export async function getTracking(actor: Actor, idOrTracking: string) {
     pickup: { lat: d.pickupLatitude, lng: d.pickupLongitude, address: d.pickupAddress },
     dropoff: { lat: d.dropoffLatitude, lng: d.dropoffLongitude, address: d.dropoffAddress },
     history: d.milestones.map((m) => ({ status: m.status, label: m.label, at: m.recordedAt.toISOString() })),
+    path: live ? await trailFor(d.id) : [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Incoming packages: deliveries other people (or businesses) are sending TO this customer.
+// Matched on the receiver phone number, and only for an account that has PROVEN it owns that number (SMS code);
+// otherwise anyone could register with someone else's number and watch their parcels or read their delivery code.
+// ---------------------------------------------------------------------------
+/** Nigerian national number (10 digits) from +234…, 234…, 0… or bare formats; '' when it is not a phone number. */
+export function nationalPhone(raw: string | null | undefined): string {
+  let digits = (raw ?? '').replace(/\D/g, '');
+  if (digits.startsWith('234')) digits = digits.slice(3);
+  else if (digits.startsWith('0')) digits = digits.slice(1);
+  return digits.length >= 9 ? digits : '';
+}
+
+const HANDOVER_STATUSES = ['PICKED_UP', 'IN_TRANSIT', 'ARRIVED_AT_DESTINATION'];
+
+async function incomingScope(actor: Actor, list = true): Promise<{ mine: string; ids: string[] }> {
+  const u = await prisma.user.findUnique({ where: { id: actor.id }, select: { phoneNumber: true, isPhoneVerified: true } });
+  if (!u?.isPhoneVerified) throw new HttpError(403, 'PHONE_NOT_VERIFIED', 'Verify your phone number to see packages addressed to you.');
+  const mine = nationalPhone(u.phoneNumber);
+  if (!mine) throw new HttpError(403, 'PHONE_NOT_VERIFIED', 'Verify your phone number to see packages addressed to you.');
+  // Receiver numbers are stored as typed ("0809 990 0011", "+234-809…"), so the database compares DIGITS only; the exact
+  // national-number check then happens in code. (A full scan of receiver phones: fine at current volume; add a stored
+  // normalised column with an index if this becomes hot.)
+  if (!list) return { mine, ids: [] };
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "Delivery"
+    WHERE regexp_replace("dropoffReceiverPhone", '[^0-9]', '', 'g') LIKE ${'%' + mine}
+      AND "status" <> 'PAYMENT_PENDING'
+      AND ("customerId" IS NULL OR "customerId" <> ${actor.id})
+    ORDER BY "createdAt" DESC
+    LIMIT 50`;
+  return { mine, ids: rows.map((r) => r.id) };
+}
+
+function incomingView(d: Awaited<ReturnType<typeof getDelivery>>) {
+  const from = d.business?.businessName ?? (d.pickupSenderName || d.customer?.fullName?.split(' ')[0] || 'Sender');
+  return {
+    id: d.id, trackingNumber: d.trackingNumber, status: d.status, createdAt: d.createdAt.toISOString(),
+    from, pickupZone: d.pickupZoneName ?? null, dropoffAddress: d.dropoffAddress, receiverName: d.dropoffReceiverName,
+    // the receiver is the person who hands this code to the rider, so they see it once the parcel is on its way
+    deliveryOtp: HANDOVER_STATUSES.includes(d.status) ? deriveOtp(d.id, d.otpVersion) : null,
+  };
+}
+
+export async function listIncoming(actor: Actor) {
+  const { mine, ids } = await incomingScope(actor);
+  if (!ids.length) return [];
+  const rows = await prisma.delivery.findMany({ where: { id: { in: ids } }, include: deliveryInclude, orderBy: { createdAt: 'desc' } });
+  return rows.filter((d) => nationalPhone(d.dropoffReceiverPhone) === mine).map(incomingView);
+}
+
+export async function getIncoming(actor: Actor, id: string) {
+  const { mine } = await incomingScope(actor, false);
+  const d = await prisma.delivery.findFirst({ where: { OR: [{ id }, { trackingNumber: id }] }, include: deliveryInclude });
+  // same rules as the list, checked in code; 404 (never "exists but not yours") so other people's ids cannot be probed
+  if (!d || d.status === 'PAYMENT_PENDING' || d.customerId === actor.id || nationalPhone(d.dropoffReceiverPhone) !== mine) throw notFound('Delivery');
+  const t = await trackingFor(d);
+  return { ...incomingView(d), tracking: { ...t, rider: t.rider ? { name: t.rider.name, plate: t.rider.plate, vehicle: t.rider.vehicle, phone: t.rider.phone } : null } };
 }
 
 // ---------------------------------------------------------------------------

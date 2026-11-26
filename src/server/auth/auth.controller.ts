@@ -316,6 +316,50 @@ export class AuthController {
     res.status(202).json({ success: true, message: 'Verification email sent.', ...(exposeDevAuthTokens() ? { verificationPreview: { otpCode: otp, verificationToken: raw } } : {}) });
   }
 
+  /**
+   * POST /api/auth/phone/send-code (signed in): texts a 6-digit code to the account's phone number.
+   * Proving the number matters because deliveries addressed to that number become visible to the account ("Incoming").
+   * Only the code's hash is stored; it is bound to the number it was sent to, expires in 10 minutes and allows 5 attempts.
+   * NOTE: if a "change phone number" feature is ever added, it must reset isPhoneVerified.
+   */
+  static async sendPhoneCode(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const u = await prisma.user.findUnique({ where: { id: req.user!.id } });
+    if (!u) { res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Account not found.' }); return; }
+    if (u.isPhoneVerified) { res.status(200).json({ success: true, message: 'Your phone number is already verified.', alreadyVerified: true }); return; }
+    if (!u.phoneNumber || u.phoneNumber.replace(/\D/g, '').length < 10) {
+      res.status(400).json({ success: false, error: 'NO_PHONE', message: 'Add a valid phone number to your account first.' });
+      return;
+    }
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    await prisma.phoneVerificationCode.create({ data: { userId: u.id, phone: u.phoneNumber, codeHash: securityService.hashToken(otp), expiresAt: new Date(Date.now() + 10 * 60 * 1000) } });
+    void sendInline({ channel: 'SMS', recipient: u.phoneNumber, userId: u.id, template: 'auth.verify_phone', secretData: { otp } }).catch((e) => console.error('[auth] phone code', e));
+    const masked = u.phoneNumber.replace(/\d(?=\d{4})/g, '•');
+    res.status(202).json({ success: true, message: `Code sent to ${masked}.`, ...(exposeDevAuthTokens() ? { verificationPreview: { otpCode: otp } } : {}) });
+  }
+
+  /** POST /api/auth/phone/verify (signed in) { code }: marks the phone verified when the latest valid code matches. */
+  static async verifyPhone(req: AuthenticatedRequest, res: Response): Promise<void> {
+    const code = String(req.body?.code ?? '').trim();
+    const invalid = () => res.status(400).json({ success: false, error: 'INVALID_CODE', message: 'That code is wrong or has expired. Request a new one.' });
+    if (!/^\d{6}$/.test(code)) { invalid(); return; }
+    const u = await prisma.user.findUnique({ where: { id: req.user!.id } });
+    if (!u) { invalid(); return; }
+    if (u.isPhoneVerified) { res.status(200).json({ success: true, message: 'Your phone number is already verified.' }); return; }
+    const candidate = await prisma.phoneVerificationCode.findFirst({ where: { userId: u.id, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } });
+    // the code only counts for the number it was sent to, and every wrong guess burns an attempt
+    if (!candidate || candidate.attempts >= 5 || candidate.phone !== u.phoneNumber) { invalid(); return; }
+    if (candidate.codeHash !== securityService.hashToken(code)) {
+      await prisma.phoneVerificationCode.update({ where: { id: candidate.id }, data: { attempts: { increment: 1 } } });
+      invalid();
+      return;
+    }
+    await prisma.$transaction([
+      prisma.phoneVerificationCode.update({ where: { id: candidate.id }, data: { usedAt: new Date() } }),
+      prisma.user.update({ where: { id: u.id }, data: { isPhoneVerified: true } }),
+    ]);
+    res.status(200).json({ success: true, message: 'Phone number verified.' });
+  }
+
   /** POST /api/auth/forgot-password */
   static async forgotPassword(req: AuthenticatedRequest, res: Response): Promise<void> {
     const dto: ForgotPasswordDto = req.body ?? {};

@@ -41,7 +41,14 @@ export default function CustomerHome() {
           {[2000, 5000, 10000].map((a) => <View key={a} style={{ flex: 1 }}><Button title={`+${ngn(a)}`} variant="outline" onPress={() => topup(a)} /></View>)}
         </View>
       </Card>
-      <Button title="Send a package" onPress={() => router.push('/(customer)/new')} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><Button title="Send a package" onPress={() => router.push({ pathname: '/(customer)/new', params: { mode: 'send' } })} /></View>
+        <View style={{ flex: 1 }}><Button title="Receive a package" onPress={() => router.push({ pathname: '/(customer)/new', params: { mode: 'receive' } })} /></View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}><Button title="Incoming to me" variant="outline" onPress={() => router.push({ pathname: '/(customer)/deliveries', params: { tab: 'incoming' } })} /></View>
+        <View style={{ flex: 1 }}><Button title="Track a code" variant="outline" onPress={() => router.push('/track')} /></View>
+      </View>
       <Text style={s.h2}>Active deliveries</Text>
       {data && data.active.length === 0 ? <Text style={s.muted}>Nothing in progress.</Text> : null}
       {data?.active.map((d) => (
