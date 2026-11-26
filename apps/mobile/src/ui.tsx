@@ -24,11 +24,12 @@ export const s = StyleSheet.create({
   input: { backgroundColor: '#020617', borderColor: colors.border, borderWidth: 1, borderRadius: 10, color: colors.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
 });
 
-export const Screen: React.FC<{ children: React.ReactNode; onRefresh?: () => Promise<unknown> | void; scroll?: boolean }> = ({ children, onRefresh, scroll = true }) => {
+/** `header`: the screen shows the stack header (which already covers the status bar), so skip the top inset. */
+export const Screen: React.FC<{ children: React.ReactNode; onRefresh?: () => Promise<unknown> | void; scroll?: boolean; header?: boolean }> = ({ children, onRefresh, scroll = true, header = false }) => {
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => { setRefreshing(true); try { await onRefresh?.(); } finally { setRefreshing(false); } }, [onRefresh]);
   return (
-    <SafeAreaView style={s.screen} edges={['top']}>
+    <SafeAreaView style={s.screen} edges={header ? [] : ['top']}>
       {scroll ? (
         <ScrollView contentContainerStyle={s.pad} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.emerald} /> : undefined}>{children}</ScrollView>
       ) : children}

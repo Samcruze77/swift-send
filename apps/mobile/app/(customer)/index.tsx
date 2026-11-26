@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { isActive } from '@swiftsend/shared';
-import { Screen, Card, Button, StatusPill, Notice, usePoll, s, ngn } from '../../src/ui';
+import { Screen, Card, Button, StatusPill, Notice, usePoll, s, colors, ngn } from '../../src/ui';
 import { useSession } from '../../src/session';
 import { checkoutAndVerify } from '../../src/pay';
 
@@ -11,9 +11,17 @@ export default function CustomerHome() {
   const router = useRouter();
   const [msg, setMsg] = useState<{ text: string; tone: 'error' | 'ok' } | null>(null);
   const { data, error, reload } = usePoll(async () => {
-    const [wallet, list, feed] = await Promise.all([api.wallet(), api.listDeliveries({ limit: 50 }), api.notifications({ limit: 1 })]);
-    return { wallet, unread: feed.unread, active: list.data.filter((d) => isActive(d.canonicalStatus)) };
-  });
+    const [wallet, list, feed, incoming] = await Promise.all([
+      api.wallet(), api.listDeliveries({ limit: 50 }), api.notifications({ limit: 1 }),
+      // packages others are sending to me: only once my number is verified (the server refuses otherwise)
+      user?.isPhoneVerified ? api.incoming().catch(() => []) : Promise.resolve(null),
+    ]);
+    return {
+      wallet, unread: feed.unread,
+      active: list.data.filter((d) => isActive(d.canonicalStatus)),
+      incoming: incoming ? incoming.filter((d) => isActive(d.status)) : null,
+    };
+  }, undefined, [user?.isPhoneVerified]);
 
   const topup = async (amount: number) => {
     setMsg(null);
@@ -49,7 +57,27 @@ export default function CustomerHome() {
         <View style={{ flex: 1 }}><Button title="Incoming to me" variant="outline" onPress={() => router.push({ pathname: '/(customer)/deliveries', params: { tab: 'incoming' } })} /></View>
         <View style={{ flex: 1 }}><Button title="Track a code" variant="outline" onPress={() => router.push('/track')} /></View>
       </View>
-      <Text style={s.h2}>Active deliveries</Text>
+      <Text style={s.h2}>Coming to you</Text>
+      {data && data.incoming === null ? (
+        <Pressable onPress={() => router.push({ pathname: '/(customer)/deliveries', params: { tab: 'incoming' } })}>
+          <Card>
+            <Text style={s.text}>Expecting a package?</Text>
+            <Text style={s.muted}>Verify your phone number to see deliveries people send to you, with live tracking and your handover code.</Text>
+            <Text style={{ color: colors.emerald, fontSize: 13, fontWeight: '700' }}>Verify my number</Text>
+          </Card>
+        </Pressable>
+      ) : null}
+      {data?.incoming && data.incoming.length === 0 ? <Text style={s.muted}>Nothing on its way to you.</Text> : null}
+      {data?.incoming?.map((d) => (
+        <Pressable key={d.id} onPress={() => router.push({ pathname: '/incoming/[id]', params: { id: d.id } })}>
+          <Card style={{ borderColor: '#065f46' }}>
+            <View style={s.row}><Text style={s.mono}>{d.trackingNumber}</Text><StatusPill status={d.status} /></View>
+            <Text style={s.text}>From {d.from}{d.pickupZone ? ` · ${d.pickupZone}` : ''}</Text>
+            {d.deliveryOtp ? <Text style={{ color: colors.emerald, fontSize: 13, fontWeight: '700' }}>Handover code: <Text style={s.mono}>{d.deliveryOtp}</Text></Text> : null}
+          </Card>
+        </Pressable>
+      ))}
+      <Text style={s.h2}>Booked by you</Text>
       {data && data.active.length === 0 ? <Text style={s.muted}>Nothing in progress.</Text> : null}
       {data?.active.map((d) => (
         <Pressable key={d.id} onPress={() => router.push({ pathname: '/delivery/[id]', params: { id: d.id } })}>

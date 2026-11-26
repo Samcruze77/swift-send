@@ -34,9 +34,8 @@ export default function TrackByCodeScreen() {
   }, 5000, [code]);
 
   return (
-    <Screen>
+    <Screen header>
       <Stack.Screen options={{ headerShown: true, title: 'Track a package', headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
-      <Text style={s.h1}>Track a package</Text>
       <Card>
         <Field label="Tracking code (from the SMS link)" value={input} onChangeText={setInput} placeholder="e.g. 7KQ2M9XA" />
         <Button title="Track" disabled={input.trim().length < 4} onPress={() => { setTrail([]); setCode(input.trim()); }} />

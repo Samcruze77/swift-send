@@ -10,7 +10,7 @@ export default function Notifications() {
   const router = useRouter();
   const { data, error, reload } = usePoll(() => api.notifications({ limit: 50 }), 20000);
   return (
-    <Screen onRefresh={reload}>
+    <Screen header onRefresh={reload}>
       <Stack.Screen options={{ headerShown: true, title: 'Notifications', headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
       {error ? <Notice text={error} /> : null}
       {data && data.unread > 0 ? <Button title={`Mark all read (${data.unread})`} variant="outline" onPress={async () => { await api.markAllNotificationsRead(); await reload(); }} /> : null}

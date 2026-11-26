@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Slot, useRouter, useSegments } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { homeFor } from '@swiftsend/shared';
@@ -33,7 +33,9 @@ function Guard() {
   }, [user?.id, router]);
 
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}><ActivityIndicator color={colors.emerald} /></View>;
-  return <Slot />;
+  // A stack (not a bare Slot): pushed screens (a delivery, an incoming package, tracking, notifications) sit on top of the
+  // tabs, so Android Back returns to the tab they were opened from instead of rebuilding the tabs at Home.
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
 }
 
 export default function Root() {

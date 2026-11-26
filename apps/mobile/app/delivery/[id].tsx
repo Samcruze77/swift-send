@@ -44,7 +44,7 @@ export default function DeliveryDetailScreen() {
 
   const d = data?.d;
   return (
-    <Screen onRefresh={reload}>
+    <Screen header onRefresh={reload}>
       <Stack.Screen options={{ headerShown: true, title: d?.trackingNumber ?? 'Delivery', headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
       {error ? <Notice text={error} /> : null}
       {msg ? <Notice text={msg.text} tone={msg.tone} /> : null}

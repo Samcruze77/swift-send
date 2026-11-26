@@ -16,7 +16,7 @@ export default function IncomingDetailScreen() {
   const t = d?.tracking;
 
   return (
-    <Screen onRefresh={reload}>
+    <Screen header onRefresh={reload}>
       <Stack.Screen options={{ headerShown: true, title: d?.trackingNumber ?? 'Incoming package', headerStyle: { backgroundColor: colors.card }, headerTintColor: colors.text }} />
       {error ? <Notice text={error} /> : null}
       {d && t ? (
