@@ -1,6 +1,6 @@
 # Android emulator on Windows (verified setup and first device findings)
 
-Status: the Android app **builds, installs and runs on a real Android emulator (API 34, x86_64) on Windows**, and **customer sign-in, the home screen and the delivery tracking screen were exercised against the local API**. Rider flows, background GPS, camera, push, payments and the production (release) build have **not** been exercised on a device. iOS has not been built.
+Status: the Android app **builds, installs and runs on a real Android emulator (API 34, x86_64) on Windows**. **Customer sign-in, home and delivery tracking, and the complete rider workflow (sign-in, go online with location permission, receive and accept an offer, every status step, camera proof upload, OTP completion, earnings) were exercised on the emulator against the local API** and checked against the server and database (see "Rider workflow" below). Push notifications, payments and the production (release) build have **not** been verified. iOS has not been built.
 
 ## What was verified (this machine: Windows 10, 8 GB RAM, Android SDK in `%LOCALAPPDATA%\Android\Sdk`, JDK 21)
 
@@ -43,6 +43,38 @@ NODE_OPTIONS=--max-old-space-size=3072 npx expo start --port 8081 --offline --ma
 adb shell monkey -p ng.swiftsend.app -c android.intent.category.LAUNCHER 1
 ```
 
+## Rider workflow (rider `tunde.adeyemi@swiftsend.test`, dev database)
+
+Driven through the UI with `adb`, each step confirmed on screen and, where noted, against the API and database.
+
+| Scenario | Result |
+|---|---|
+| Wrong password | PASSED: "Invalid email or password.", no session |
+| Correct sign-in routes a rider to the Rider screen (role-aware) | PASSED |
+| Go online, location permission **denied** | PASSED: "Location permission is required to go online."; server status stayed OFFLINE |
+| Go online, location allowed, then "all the time" (background) | PASSED: UI "You are online", GPS "sharing", foreground service running; server AVAILABLE_ONLINE; rider location row kept updating (database) |
+| New delivery offered in real time | PASSED: offer card with pickup, drop-off, weight, rider payout and a countdown |
+| Offer left to expire | PASSED: delivery returned to PENDING_ASSIGNMENT with the fare still in escrow; no rider stuck on it |
+| Accept | PASSED: "Job accepted", active-job card, pickup contact shown |
+| Arrived at pickup, picked up, start trip, arrived at drop-off | PASSED: each step persisted (status pill and API); the receiver's contact appears only after pickup |
+| Camera permission **denied** | PASSED: "Camera permission is required." |
+| Camera allowed, real capture, upload | PASSED: "Photo uploaded"; database row `PICKUP_PHOTO`, image/jpeg, 27 KB, stored under the delivery's folder, captured by the rider's account |
+| **Wrong** delivery code | PASSED: "Invalid delivery verification OTP PIN."; delivery stayed ARRIVED_AT_DESTINATION and the fare stayed HELD_IN_ESCROW |
+| Correct delivery code | PASSED: "Delivered"; DELIVERED, escrow RELEASED_TO_RIDER; earnings today and the Earnings screen show 1 trip, 1,955 NGN (matches the offer) |
+| App killed and reopened mid-job | PASSED: the active job and status resumed from the server |
+| API restarted (all tokens invalid) | PASSED: the app cleared its session and returned to sign-in by itself |
+| Rider token against forbidden actions | PASSED: re-accept / re-verify / re-status on the finished delivery 409; create delivery, admin portal, business integrations and wallet top-up 403; no token 401 |
+
+## Environment notes from this session
+
+* **Another project's Metro was already on port 8081** (the emulator showed a different app, "CapiInvest"). SwiftSend's Metro was run on 8082 and the emulator redirected with `adb reverse tcp:8081 tcp:8082`. Check what owns 8081 before assuming it is yours.
+* **A second emulator on `adb`** makes plain `adb` commands fail ("more than one device"); always pass `-s emulator-5554`.
+* The login rate limit (10 attempts per 15 minutes per address) is in memory and resets when the API restarts; scripts that log in repeatedly will hit it.
+* `JWT_SECRET` is empty in the dev `.env`, so every API restart invalidates all sessions (expected in development; the app handles it).
+* Android 11+ shows the foreground-location prompt in-app and the "all the time" choice on a Settings page; the app sends the rider there each time tracking starts while the permission is still "while using".
+* The emulator is slow on 8 GB: allow 10-30 seconds for each screen, and expect occasional "System UI isn't responding" dialogs.
+* The AOSP "default" image used here includes Camera and Gallery apps, so the camera path can be tested; it has no Google Play services.
+
 ## Not yet verified
 
-Rider sign-in and workflow (offers, accept, pickup/drop-off, OTP), background GPS foreground service, camera proof capture, push notifications (needs FCM credentials and a physical device or a Google APIs image), wallet top-up and checkout, the release build and signing, tablet/other screen sizes, and any iOS build (needs macOS or a cloud build service such as EAS Build).
+Push notifications (no push device was registered: this image has no Google Play services and no FCM credentials or EAS project id are configured; needs a Google APIs image or a physical device), wallet top-up and checkout, the release build and signing (a release build also needs an https `EXPO_PUBLIC_API_URL`, because only debug builds allow cleartext HTTP), reject-offer and history/profile screens beyond Earnings, tablet and other screen sizes, and any iOS build (needs macOS or a cloud build service such as EAS Build).

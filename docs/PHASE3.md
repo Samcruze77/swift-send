@@ -109,7 +109,7 @@ Running either script without credentials fails fast (paystack: exits 2) or repo
 | Resend / Termii / Expo adapters | request shape verified against local stand-ins only; **UNVERIFIED** against the vendors: needs Resend key + verified sending domain, Termii key + approved sender ID, a real Expo push token from a device |
 | S3 driver | SigV4 verified against AWS's published test vector and a signature-checking stand-in; **UNVERIFIED** against a real bucket (also confirms `If-None-Match` support) |
 | Proof storage authorization | VERIFIED LOCALLY |
-| Android / device behaviour (GPS, camera, push, secure store, navigation, UI) | **PARTLY VERIFIED** on an Android 14 emulator (Windows): the debug build installs and runs, customer sign-in, home and delivery tracking screens work against the local API, and three device-only defects were found and fixed (see `docs/ANDROID.md`). Rider flows, background GPS, camera, push, payments and the release build remain **UNVERIFIED** |
+| Android / device behaviour (GPS, camera, push, secure store, navigation, UI) | **PARTLY VERIFIED** on an Android 14 emulator (Windows): the debug build installs and runs, customer sign-in, home and delivery tracking screens work against the local API, and three device-only defects were found and fixed (see `docs/ANDROID.md`). The full rider workflow (location permission, background GPS, offer/accept, status steps, camera proof upload, OTP completion, earnings) was also run on the emulator and checked against the API and database. Push, payments and the release build remain **UNVERIFIED** |
 
 ## Stage 3: mobile product (one Expo app, role-aware: CUSTOMER and RIDER)
 
