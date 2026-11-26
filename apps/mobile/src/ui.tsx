@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { STATUS_LABEL, statusTone } from '@swiftsend/shared';
+import { statusLabel, statusTone } from '@swiftsend/shared';
 import type { DeliveryStatus } from '@swiftsend/shared';
 import { POLL_MS } from './config';
 
@@ -51,9 +51,10 @@ export const Button: React.FC<{ title: string; onPress: () => void; variant?: 'p
 
 const TONE: Record<string, string> = { neutral: colors.faint, progress: '#38bdf8', success: colors.emerald, warning: colors.amber, danger: colors.rose };
 
-export const StatusPill: React.FC<{ status: DeliveryStatus }> = ({ status }) => (
+/** `rider`: word the status for the rider doing the job ("Heading to drop-off") instead of the customer ("On the way to you"). */
+export const StatusPill: React.FC<{ status: DeliveryStatus; rider?: boolean }> = ({ status, rider }) => (
   <View style={{ borderColor: TONE[statusTone(status)], borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
-    <Text style={{ color: TONE[statusTone(status)], fontSize: 11, fontWeight: '700' }}>{STATUS_LABEL[status] ?? status}</Text>
+    <Text style={{ color: TONE[statusTone(status)], fontSize: 11, fontWeight: '700' }}>{statusLabel(status, rider ? 'rider' : 'customer')}</Text>
   </View>
 );
 

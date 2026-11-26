@@ -108,7 +108,7 @@ export default function RiderWork() {
         return (
           <Card key={d.id}>
             <Text style={s.mono} onPress={() => router.push({ pathname: '/delivery/[id]', params: { id: d.id } })}>{d.trackingNumber}</Text>
-            <StatusPill status={st} />
+            <StatusPill status={st} rider />
             <Text style={s.h2}>{toPickup ? 'Pickup' : 'Drop-off'}</Text>
             <Text style={s.text}>{toPickup ? d.pickupAddress : d.dropoffAddress}</Text>
             <Text style={s.muted}>{toPickup ? `${d.pickupSenderName ?? ''} ${d.pickupSenderPhone ?? ''}` : `${d.dropoffReceiverName} ${d.dropoffReceiverPhone}`}</Text>

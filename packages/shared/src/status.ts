@@ -9,6 +9,19 @@ export const STATUS_LABEL: Record<DeliveryStatus, string> = {
   RETURN_REQUIRED: 'Returning to sender', RETURNED: 'Returned', DISPUTED: 'Under review',
 };
 
+/**
+ * The same statuses worded for the RIDER doing the job. STATUS_LABEL is written for the customer ("On the way to you"),
+ * which read wrongly on the rider's own job card. Only the statuses whose wording differs are overridden.
+ */
+export const RIDER_STATUS_LABEL: Partial<Record<DeliveryStatus, string>> = {
+  RIDER_ASSIGNED: 'New job offer', RIDER_ACCEPTED: 'Heading to pickup', ARRIVED_AT_PICKUP: 'At pickup',
+  PICKED_UP: 'Package collected', IN_TRANSIT: 'Heading to drop-off', ARRIVED_AT_DESTINATION: 'At drop-off',
+  RETURN_REQUIRED: 'Return to sender',
+};
+
+export const statusLabel = (s: DeliveryStatus, audience: 'customer' | 'rider' = 'customer') =>
+  (audience === 'rider' ? RIDER_STATUS_LABEL[s] : undefined) ?? STATUS_LABEL[s] ?? s;
+
 export type StatusTone = 'neutral' | 'progress' | 'success' | 'warning' | 'danger';
 
 export function statusTone(s: DeliveryStatus): StatusTone {

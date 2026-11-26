@@ -51,7 +51,7 @@ export default function DeliveryDetailScreen() {
       {d ? (
         <>
           <Card>
-            <StatusPill status={d.canonicalStatus} />
+            <StatusPill status={d.canonicalStatus} rider={user?.role === 'RIDER'} />
             {d.failureReason ? <Text style={s.muted}>Reason: {d.failureReason}</Text> : null}
             <Text style={s.muted}>Payment: {d.paymentStatus}</Text>
             {isOwner && d.deliveryOtp ? <Text style={s.text}>Delivery code (give to the rider on arrival): <Text style={s.mono}>{d.deliveryOtp}</Text></Text> : null}
