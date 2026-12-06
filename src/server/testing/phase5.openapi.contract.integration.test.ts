@@ -11,7 +11,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import type { ZodType } from 'zod';
 import { startHarness, Harness } from './harness';
-import { makeKit } from './kit';
+import { makeKit, eventually } from './kit';
 // NOTE: everything that imports Prisma is loaded dynamically AFTER the harness has pointed DATABASE_URL at the throwaway database.
 
 const nodeRequire = createRequire(import.meta.url);
@@ -165,7 +165,8 @@ describe('Success contracts (every response checked against the document)', () =
     await kit.toInTransit(rt, d.id);
     const { resetLocationThrottle } = await import('../realtime/locationService'); resetLocationThrottle();
     assert.equal((await h.call('POST', '/api/rider/location', { token: rt, body: { lat: 6.44, lng: 3.43, speedKmh: 20 } })).status, 200);
-    const live = await v1('GET', `/v1/deliveries/${d.id}/tracking`); ok(live, 'GET', '/v1/deliveries/{id}/tracking', 'Tracking', R.Tracking, 200);
+    // the position is stored in the background after the ping is answered
+    const live = await eventually(() => v1('GET', `/v1/deliveries/${d.id}/tracking`), (r) => r.body?.location?.lat === 6.44); ok(live, 'GET', '/v1/deliveries/{id}/tracking', 'Tracking', R.Tracking, 200);
     assert.equal(live.body.live, true); assert.equal(live.body.location.lat, 6.44); assert.ok(live.body.rider.plate);
     const g = await v1('GET', `/v1/deliveries/${d.id}`); assert.ok(g.body.rider); assert.match(g.body.handover_code, /^\d{4}$/);
     const list = await v1('GET', '/v1/deliveries?limit=100'); assert.equal(list.raw.includes('handover_code'), false);

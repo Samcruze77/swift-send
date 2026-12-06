@@ -5,7 +5,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import { startHarness, Harness } from './harness';
-import { makeKit, deliveryBody, rnd } from './kit';
+import { makeKit, deliveryBody, rnd, eventually } from './kit';
 
 let h: Harness;
 let kit: ReturnType<typeof makeKit>;
@@ -309,6 +309,8 @@ describe('Refunds', () => {
     try {
       await kit.status(c.token, out.data.id, 'CANCELLED');
       await processDueRefunds();
+      // cancelling also starts a refund attempt after commit; keep the fault on until that attempt has failed
+      await eventually(() => h.prisma.refund.findFirst({ where: { payment: { reference: out.payment.reference } } }), (r) => Boolean(r?.lastError));
     } finally { h.sandbox.config.fault.refund = null; }
     const r1 = await h.prisma.refund.findFirstOrThrow({ where: { payment: { reference: out.payment.reference } } });
     assert.equal(r1.status, 'PENDING');
