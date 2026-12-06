@@ -141,17 +141,29 @@ export function requireVerifiedEmail(
   next();
 }
 
+export interface AuthRateLimiterOptions {
+  /**
+   * true: only failed requests count (credential / code checks such as login, verify).
+   * Each request is counted on arrival, so concurrent guesses are still limited, and the
+   * attempt is given back once the response turns out to be a success (status < 400).
+   * false (default): every request counts (send-code, signup, public lookups).
+   */
+  failuresOnly?: boolean;
+}
+
 /**
- * Brute-force protection: max `maxAttempts` requests per client IP within the window.
+ * Brute-force protection: max `maxAttempts` counted requests per route and client IP within the window.
  * Uses req.ip, so set TRUST_PROXY correctly behind a load balancer.
  */
-export function authRateLimiter(windowMinutes = 15, maxAttempts = 5) {
+export function authRateLimiter(windowMinutes = 15, maxAttempts = 5, options: AuthRateLimiterOptions = {}) {
   const windowMs = windowMinutes * 60 * 1000;
+  const failuresOnly = options.failuresOnly === true;
+  const what = failuresOnly ? 'failed attempts' : 'requests';
 
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     const clientIp = `${req.path}|${req.ip || req.socket.remoteAddress || 'unknown-ip'}`;
     const now = Date.now();
-    const record = rateLimitStore.get(clientIp);
+    let record = rateLimitStore.get(clientIp);
 
     if (record) {
       if (record.lockedUntil && record.lockedUntil > now) {
@@ -159,13 +171,14 @@ export function authRateLimiter(windowMinutes = 15, maxAttempts = 5) {
         res.status(429).json({
           success: false,
           error: 'TOO_MANY_REQUESTS',
-          message: `Too many failed attempts. Temporary security lockout active for ${remainingMinutes} more minute(s).`,
+          message: `Too many ${what}. Temporary security lockout active for ${remainingMinutes} more minute(s).`,
         });
         return;
       }
 
       if (now - record.firstAttemptAt > windowMs) {
-        rateLimitStore.set(clientIp, { attempts: 1, firstAttemptAt: now });
+        record = { attempts: 1, firstAttemptAt: now };
+        rateLimitStore.set(clientIp, record);
       } else {
         record.attempts += 1;
         if (record.attempts > maxAttempts) {
@@ -173,13 +186,24 @@ export function authRateLimiter(windowMinutes = 15, maxAttempts = 5) {
           res.status(429).json({
             success: false,
             error: 'TOO_MANY_REQUESTS',
-            message: `Too many failed attempts. You have been locked out for ${windowMinutes} minutes.`,
+            message: `Too many ${what}. You have been locked out for ${windowMinutes} minutes.`,
           });
           return;
         }
       }
     } else {
-      rateLimitStore.set(clientIp, { attempts: 1, firstAttemptAt: now });
+      record = { attempts: 1, firstAttemptAt: now };
+      rateLimitStore.set(clientIp, record);
+    }
+
+    if (failuresOnly) {
+      const counted = record;
+      res.once('finish', () => {
+        // Refund only into the same window this request was counted in.
+        if (res.statusCode < 400 && rateLimitStore.get(clientIp) === counted && counted.attempts > 0) {
+          counted.attempts -= 1;
+        }
+      });
     }
 
     next();
