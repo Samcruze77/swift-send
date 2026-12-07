@@ -11,19 +11,23 @@ import { requirePermission } from '../rbac/permissions';
 
 export const authRouter = Router();
 
+// Credential and code checks count only failed attempts, so successful sign-ins never lock anyone out.
+// Sending codes, signup and refresh count every request.
+const FAILURES = { failuresOnly: true };
+
 authRouter.post('/signup', authRateLimiter(15, 10), asyncHandler(AuthController.signup));
-authRouter.post('/login', authRateLimiter(15, 10), asyncHandler(AuthController.login));
+authRouter.post('/login', authRateLimiter(15, 10, FAILURES), asyncHandler(AuthController.login));
 authRouter.post('/refresh', authRateLimiter(15, 60), asyncHandler(AuthController.refresh));
 authRouter.post('/logout', asyncHandler(AuthController.logout));
 authRouter.post('/forgot-password', authRateLimiter(15, 5), asyncHandler(AuthController.forgotPassword));
-authRouter.post('/reset-password', authRateLimiter(15, 10), asyncHandler(AuthController.resetPassword));
-authRouter.post('/verify-email', authRateLimiter(15, 20), asyncHandler(AuthController.verifyEmail));
-authRouter.post('/google', authRateLimiter(15, 20), asyncHandler(AuthController.googleLogin));
+authRouter.post('/reset-password', authRateLimiter(15, 10, FAILURES), asyncHandler(AuthController.resetPassword));
+authRouter.post('/verify-email', authRateLimiter(15, 20, FAILURES), asyncHandler(AuthController.verifyEmail));
+authRouter.post('/google', authRateLimiter(15, 20, FAILURES), asyncHandler(AuthController.googleLogin));
 
 authRouter.post('/resend-verification', asyncHandler(authenticateToken), authRateLimiter(15, 3), asyncHandler(AuthController.resendVerification));
 authRouter.get('/me', asyncHandler(authenticateToken), asyncHandler(AuthController.me));
 authRouter.post('/phone/send-code', asyncHandler(authenticateToken), authRateLimiter(15, 3), asyncHandler(AuthController.sendPhoneCode));
-authRouter.post('/phone/verify', asyncHandler(authenticateToken), authRateLimiter(15, 10), asyncHandler(AuthController.verifyPhone));
+authRouter.post('/phone/verify', asyncHandler(authenticateToken), authRateLimiter(15, 10, FAILURES), asyncHandler(AuthController.verifyPhone));
 
 // Permission-gated probes used by the in-app session inspector.
 authRouter.get(

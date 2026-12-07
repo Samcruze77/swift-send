@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftSend Lagos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a whole website for a Lagos dispatch company, confident and street-level
+   IDEA a danfo-yellow dispatch box and waybill: Lagos signage colours, bold stencil-like headings
+   PICTURE a dawn scene of the lagoon with the Third Mainland Bridge, a danfo and a SwiftSend rider crossing to the Island
+   COLOUR danfo yellow ground, near-black ink, deep lagoon teal for the estimator band, dispatch green accent
+   TYPE Archivo 800 display + Inter text
+   LAYOUT title and actions across the top, scene full-bleed beneath; phone: title, scene, actions stacked */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d171b);--ink:light-dark(#121416,#f2efe6);--soft:light-dark(#4a5157,#b7c0c4);
+--sun:light-dark(#ffc928,#16262d);--sunInk:light-dark(#121416,#f2efe6);--edge:light-dark(#e3e0d6,#24363d);
+--lag:light-dark(#0b3b4a,#082a34);--green:light-dark(#08875a,#34d399);--card:light-dark(#f7f5ef,#13232a);
+--sky1:light-dark(#b9e4ee,#0b1c33);--sky2:light-dark(#fff0c2,#23324f);--far:light-dark(#8fb7c4,#26405a);--mid:light-dark(#4f7d8b,#1b3446);
+--sea:light-dark(#11667a,#0a2b3b);--sea2:light-dark(#3a8ea0,#164257);--deck:light-dark(#2b3135,#c9cfd2);--pier:light-dark(#59646a,#7d8a90);--glow:light-dark(#fff8dd,#f7e7a1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(36px,5.6vw,64px)}
+h2{font-size:clamp(30px,3.6vw,44px)}
+h3{font-size:20px;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit}
+.band{padding-block:clamp(40px,5vw,80px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--soft);max-width:62ch;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none;border:2px solid var(--ink);font-size:16px;cursor:pointer;background:transparent;color:inherit;font-family:inherit}
+.btn.solid{background:var(--ink);color:var(--sun)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,nav a:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+/* nav */
+header{position:sticky;top:0;z-index:5;background:var(--sun);color:var(--sunInk);border-bottom:1px solid color-mix(in srgb,var(--sunInk) 14%,transparent)}
+.nav{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;max-width:1240px;margin:0 auto;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;font:800 22px Archivo,sans-serif;text-decoration:none;letter-spacing:-.02em;margin-right:auto}
+.logo svg{width:34px;height:34px}
+.nav nav{display:flex;gap:4px 18px;flex-wrap:wrap}
+.nav nav a{text-decoration:none;font-weight:500;padding:8px 0}
+.nav nav a:hover{text-decoration:underline}
+.nav .btn{min-height:42px;padding:0 16px}
+@media(max-width:860px){.nav nav{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.nav nav::-webkit-scrollbar{display:none}.nav nav a{flex:none}}
+/* hero */
+.hero{background:var(--sun);color:var(--sunInk);padding-bottom:0}
+.heroTop{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 48px;align-items:end;padding-bottom:28px}
+.heroTop .lead{color:inherit;opacity:.85}
+.acts{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.acts .row{display:flex;gap:10px;flex-wrap:wrap}
+.acts .row .btn{flex:1 1 180px}
+.facts{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;font-weight:500}
+.facts span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px;vertical-align:1px}
+.scene{position:relative;height:clamp(260px,34vw,430px);margin-left:calc(-1*max(5vw,16px));margin-right:calc(-1*max(5vw,16px))}
+.scene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ride{animation:ride 14s linear infinite}
+@keyframes ride{from{transform:translateX(-420px)}to{transform:translateX(620px)}}
+@media(prefers-reduced-motion:reduce){.ride{animation:none}html{scroll-behavior:auto}}
+@media(max-width:700px){.heroTop{grid-template-columns:minmax(0,1fr)}.acts{order:3}.scene{order:2}}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:34px;counter-reset:s}
+.step{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:18px}
+.step svg{width:100%;height:96px;display:block;margin-bottom:12px}
+.step p{color:var(--soft);margin-top:8px;font-size:15px}
+@media(max-width:960px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+/* estimator */
+.est{background:var(--lag);color:#f3f6f4}
+.est .lead{color:#c9dcdf}
+.estGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;margin-top:30px;align-items:start}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.form .full{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+select,input,textarea{width:100%;min-height:48px;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1.5px solid #6d9aa5;background:#0e4a5b;color:#fff}
+.est select option{background:#0e4a5b}
+.seg{display:flex;border:1.5px solid #6d9aa5;border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:46px;border:0;background:transparent;color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:#ffc928;color:#121416}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}
+.chk input{width:22px;height:22px;min-height:0;accent-color:#ffc928}
+.ticket{background:#fffdf6;color:#121416;border-radius:16px;padding:22px;position:relative;box-shadow:0 2px 0 #062430}
+.ticket::before,.ticket::after{content:"";position:absolute;top:118px;width:22px;height:22px;border-radius:50%;background:var(--lag)}
+.ticket::before{left:-11px}.ticket::after{right:-11px}
+.route{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}
+.route span:last-child{text-align:right}
+.total{font:800 clamp(44px,6vw,64px)/1 Archivo,sans-serif;letter-spacing:-.03em;margin:14px 0 4px;white-space:nowrap}
+.sub{color:#4a5157;font-size:14px}
+.rows{border-top:2px dashed #c9c3b2;margin-top:18px;padding-top:14px;display:grid;gap:8px}
+.r{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.r i{display:block;height:10px;border-radius:5px;background:#0b3b4a}
+.r i.hot{background:#08875a}
+.r b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.note{font-size:13px;color:#4a5157;margin-top:14px}
+.warn{background:#ffe9e6;color:#8a1c0f;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+@media(max-width:820px){.estGrid{grid-template-columns:minmax(0,1fr)}}
+/* split sections */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px;align-items:center}
+.list{display:grid;gap:14px;margin:22px 0 0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px}
+.list li::before{content:"";width:22px;height:22px;margin-top:2px;border-radius:6px;background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.list b{display:block}
+.list span{color:var(--soft);font-size:15px}
+.phone{justify-self:center;width:min(300px,100%);aspect-ratio:9/18.5;border-radius:36px;background:#121416;padding:12px;box-shadow:0 0 0 2px var(--edge)}
+.screen{height:100%;border-radius:26px;background:#f7f5ef;color:#121416;overflow:hidden;display:flex;flex-direction:column;font-size:13px}
+.sb{display:flex;justify-content:space-between;padding:10px 16px 6px;font-weight:600}
+.map{flex:1 1 auto;position:relative;background:#dfe9e4;min-height:0}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.sheet{background:#fff;padding:14px 16px 16px;border-radius:18px 18px 0 0;margin-top:-16px;position:relative;display:grid;gap:8px}
+.sheet h3{font-size:17px}
+.code{display:flex;gap:6px}
+.code span{flex:1;background:#121416;color:#ffc928;font:800 20px/40px Archivo,sans-serif;text-align:center;border-radius:8px}
+.pill{justify-self:start;background:#e2f6ec;color:#08643f;font-weight:600;padding:3px 10px;border-radius:99px}
+.biz{background:var(--bg)}
+pre{background:#101518;color:#e8eef0;border-radius:14px;padding:18px;font:13.5px/1.6 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;margin:0}
+pre .k{color:#ffc928}pre .s{color:#8fe3b8}pre .c{color:#8a979d}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.tags span{border:1.5px solid var(--edge);border-radius:99px;padding:6px 12px;font-weight:500;font-size:14px}
+.riders{background:var(--sun);color:var(--sunInk)}
+.riders .lead,.riders .list span{color:inherit;opacity:.85}
+.earn{background:#121416;color:#f2efe6;border-radius:16px;padding:22px;display:grid;gap:14px}
+.bar{display:flex;height:46px;border-radius:10px;overflow:hidden;font-weight:600}
+.bar span{display:flex;align-items:center;padding:0 12px;white-space:nowrap}
+.bar .a{background:#ffc928;color:#121416;width:85%}.bar .b{background:#34d399;color:#121416;width:15%;justify-content:center;padding:0}
+.earn small{color:#b7c0c4;font-size:14px}
+@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+/* faq + contact */
+.faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px 56px}
+details{border-bottom:1px solid var(--edge);padding:4px 0}
+summary{cursor:pointer;font-weight:600;font-size:17px;padding:14px 0;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";font:800 22px/1 Archivo,sans-serif;color:var(--green)}
+details[open] summary::after{content:"–"}
+details p{color:var(--soft);padding-bottom:14px}
+@media(max-width:820px){.faq{grid-template-columns:minmax(0,1fr)}}
+.cta{background:var(--lag);color:#f3f6f4}
+.cform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:8px}
+.cform .full{grid-column:1/-1}
+.cform .btn{border-color:#ffc928;background:#ffc928;color:#121416;justify-self:start}
+.ok{background:#e2f6ec;color:#08643f;border-radius:10px;padding:12px 14px;font-size:15px}
+@media(max-width:560px){.form,.cform{grid-template-columns:minmax(0,1fr)}}
+footer{background:#0b0d0e;color:#c9cfd2;font-size:14px}
+.foot{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:24px}
+.foot b{display:block;color:#fff;margin-bottom:8px}
+.foot a{display:block;text-decoration:none;padding:3px 0}
+.foot a:hover{color:#ffc928}
+@media(max-width:720px){.foot{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <a class="logo" href="#top" aria-label="SwiftSend home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="9" width="30" height="24" rx="4" fill="#121416"/><path d="M3 15h30" stroke="#ffc928" stroke-width="2.5"/><path d="M20 20h11l6 6-6 6H20" fill="#08875a"/></svg>SwiftSend</a>
+    <nav aria-label="Main"><a href="#how">How it works</a><a href="#prices">Prices</a><a href="#receive">Receive</a><a href="#business">Businesses</a><a href="#riders">Ride with us</a><a href="#faq">FAQ</a></nav>
+    <a class="btn solid" href="#contact">Get the app</a>
+  </div>
+</header>
+
+<section class="band hero" id="top">
+  <div class="wrap">
+    <div class="heroTop">
+      <div>
+        <h1>Same-day delivery across Lagos, Island to Mainland</h1>
+        <p class="lead">Book a dispatch rider in minutes, pay up front, and watch your package move on a live map until the receiver gives the rider their handover code.</p>
+      </div>
+      <div class="acts">
+        <div class="row"><a class="btn solid" href="#prices">Get a price</a><a class="btn" href="#business">For businesses</a></div>
+        <div class="facts"><span>Bikes up to 15 kg</span><span>Cars up to 65 kg</span><span>Live GPS tracking</span></div>
+      </div>
+    </div>
+    <div class="scene" aria-label="A SwiftSend rider and a danfo bus crossing the Third Mainland Bridge at dawn, with the Lagos Island skyline behind">
+      <svg id="scene" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" role="img"></svg>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>Four steps from your door to theirs</h2>
+    <p class="lead">Everything happens in the SwiftSend app: the price, the payment, the rider and the proof.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section class="band est" id="prices">
+  <div class="wrap">
+    <h2>What will it cost? Check before you book</h2>
+    <p class="lead">This estimate uses SwiftSend's published rates. The app quotes the exact price from the real road distance before you pay, and that price does not change.</p>
+    <div class="estGrid">
+      <form class="form" id="estForm" autocomplete="off">
+        <div><label for="from">Pickup area</label><select id="from"></select></div>
+        <div><label for="to">Drop-off area</label><select id="to"></select></div>
+        <div class="full"><label id="vehL">Vehicle</label><div class="seg" role="group" aria-labelledby="vehL"><button type="button" data-v="bike" aria-pressed="true">Motorcycle</button><button type="button" data-v="car" aria-pressed="false">Car</button></div></div>
+        <div><label for="kg">Package weight (kg)</label><input id="kg" type="number" min="0.5" step="0.5" value="2" inputmode="decimal"></div>
+        <div><label for="when">When</label><select id="when"><option value="1">Off-peak</option><option value="1.2">Morning rush, Mon–Sat (6:30–9:30)</option><option value="1.25">Evening rush, Mon–Sat (16:30–20:30)</option></select></div>
+        <label class="chk full"><input id="exp" type="checkbox"> Express priority (first available rider)</label>
+      </form>
+      <div class="ticket" aria-live="polite">
+        <div class="route"><span id="tFrom"></span><span id="tTo"></span></div>
+        <div class="sub" id="tDist"></div>
+        <div class="total" id="tTotal"></div>
+        <div class="sub" id="tSub"></div>
+        <div class="rows" id="tRows"></div>
+        <div id="tWarn"></div>
+        <p class="note">Distance here is estimated from the map; the app uses live road distance. Heavy traffic or rain can add a surcharge, and the rider keeps any rain bonus in full.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="receive">
+  <div class="wrap split">
+    <div>
+      <h2>Sending or receiving, it works the same</h2>
+      <p class="lead">Need something brought to you? Book a pickup from the seller or a friend and pay for it yourself.</p>
+      <ul class="list">
+        <li><div><b>Receive a package</b><span>Switch the booking to Receive: you enter the sender's name and number, and your details fill the drop-off.</span></div></li>
+        <li><div><b>Coming to you</b><span>Packages other people book to your verified phone number appear on your Home screen, with the live map.</span></div></li>
+        <li><div><b>A handover code only you can see</b><span>Once the rider has picked up, the receiver gets a code by SMS. The delivery is complete only when the rider enters it.</span></div></li>
+        <li><div><b>Photo proof at both ends</b><span>The rider photographs the package at pickup and at drop-off.</span></div></li>
+        <li><div><b>No app? Track with a code</b><span>The receiver can follow the rider from the tracking link in their SMS.</span></div></li>
+      </ul>
+    </div>
+    <div class="phone" aria-label="The SwiftSend app showing a package on its way, with the rider on a map and the handover code">
+      <div class="screen">
+        <div class="sb"><span>9:41</span><span>Coming to you</span></div>
+        <div class="map"><svg id="mini" viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+        <div class="sheet">
+          <span class="pill">On the way to you · 14 min</span>
+          <h3>Shoes from Ada's Closet</h3>
+          <span>Rider Emeka on a motorcycle</span>
+          <div class="code" aria-label="Handover code 4 8 2 7"><span>4</span><span>8</span><span>2</span><span>7</span></div>
+          <small style="color:#4a5157">Sample screen</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band biz" id="business">
+  <div class="wrap split">
+    <div>
+      <h2>Built for Lagos businesses that ship every day</h2>
+      <p class="lead">Run deliveries from the dashboard, or let your store book them for you.</p>
+      <ul class="list">
+        <li><div><b>Shopify and WooCommerce</b><span>Connect your store and paid orders become deliveries; tracking goes back to the order.</span></div></li>
+        <li><div><b>Delivery API</b><span>Quotes, bookings, live tracking and cancellations over a documented REST API, with signed webhooks for every status change.</span></div></li>
+        <li><div><b>Wallet and receipts</b><span>Top up once by Paystack and pay each delivery from the wallet. Every payment is verified by the server, never by the browser.</span></div></li>
+        <li><div><b>Team accounts and branches</b><span>Staff book from shared saved addresses; only the owner changes them.</span></div></li>
+      </ul>
+      <div class="tags"><span>OpenAPI 3 spec</span><span>Idempotent bookings</span><span>Webhook replay</span><span>Per-key rate limits</span></div>
+    </div>
+<pre aria-label="Example API request"><span class="c"># Book a delivery from your own system</span>
+curl https://api.swiftsend.example/v1/deliveries \
+  -H <span class="s">"Authorization: Bearer ssk_live_…"</span> \
+  -H <span class="s">"Idempotency-Key: ORDER-10042"</span> \
+  -d <span class="s">'{
+  "pickup":  { "zone": "Lekki Phase 1",
+               "contact_phone": "+2348000000001" },
+  "dropoff": { "address": "5 Sample Avenue, VI",
+               "contact_phone": "+2348000000002" },
+  "package": { "weight_kg": 1.5 },
+  "external_reference": "ORDER-10042"
+}'</span>
+
+<span class="c"># Then SwiftSend calls your webhook</span>
+<span class="k">delivery.picked_up</span>   → <span class="k">delivery.in_transit</span>
+<span class="k">delivery.delivered</span>   (signed, retried, replayable)</pre>
+  </div>
+</section>
+
+<section class="band riders" id="riders">
+  <div class="wrap split">
+    <div>
+      <h2>Ride with SwiftSend and keep 85% of every fare</h2>
+      <p class="lead">Go online when you want, accept the jobs you want, and see what you earn on each one before you take it.</p>
+      <ul class="list">
+        <li><div><b>Clear offers</b><span>Each job shows pickup, drop-off and your payout, with a countdown to accept or pass.</span></div></li>
+        <li><div><b>Rain bonus is all yours</b><span>When it rains, the hazard bonus goes 100% to the rider.</span></div></li>
+        <li><div><b>Step-by-step jobs</b><span>Navigate, call the customer, photograph the package and complete with the receiver's code.</span></div></li>
+        <li><div><b>Earnings and history</b><span>Every completed job and payout in one place in the app.</span></div></li>
+      </ul>
+    </div>
+    <div class="earn">
+      <b style="font:800 20px Archivo,sans-serif">How a ₦3,500 fare is shared</b>
+      <div class="bar" role="img" aria-label="Rider ₦2,975, SwiftSend ₦525"><span class="a">Rider ₦2,975</span><span class="b">15%</span></div>
+      <small>SwiftSend's platform fee is 15% of the fare. Riders also keep 100% of any rain hazard bonus.</small>
+      <a class="btn" style="border-color:#ffc928;color:#ffc928" href="#contact">Apply to ride</a>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="wrap faq">
+    <div><h2>Questions people ask</h2><p class="lead">Anything else, send us a message below.</p></div>
+    <div id="faqList"></div>
+  </div>
+</section>
+
+<section class="band cta" id="contact">
+  <div class="wrap split">
+    <div>
+      <h2>Get started with SwiftSend</h2>
+      <p class="lead" style="color:#c9dcdf">Download the app to send or receive, or leave your details and the team will set up your business account or rider onboarding.</p>
+    </div>
+    <form class="cform" id="cform" novalidate>
+      <div><label for="cn">Your name</label><input id="cn" required autocomplete="name"></div>
+      <div><label for="cp">Phone number</label><input id="cp" type="tel" required autocomplete="tel" placeholder="0803 000 0000"></div>
+      <div class="full"><label for="ct">I want to</label><select id="ct"><option>Send packages as a business</option><option>Connect my online store</option><option>Ride with SwiftSend</option><option>Something else</option></select></div>
+      <div class="full"><label for="cm">Message (optional)</label><textarea id="cm" rows="3"></textarea></div>
+      <button class="btn" type="submit">Send my details</button>
+      <div class="full" id="cmsg" aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap foot">
+    <div><b style="font:800 22px Archivo,sans-serif">SwiftSend</b>Dispatch delivery for Lagos: Lekki, VI, Ikoyi, Lagos Island, Ajah, Ikeja, Yaba, Surulere, Maryland, Oshodi and Magodo.</div>
+    <div><b>Send</b><a href="#prices">Prices</a><a href="#how">How it works</a><a href="#receive">Receive a package</a></div>
+    <div><b>Business</b><a href="#business">Delivery API</a><a href="#business">Shopify</a><a href="#business">WooCommerce</a></div>
+    <div><b>Company</b><a href="#riders">Ride with us</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></div>
+  </div>
+  <div class="wrap" style="margin-top:28px;color:#8a979d">© 2026 SwiftSend. Preview site: the API address and the app screen are samples.</div>
+</footer>
+
+<script>
+{
+const Z=[["Lekki Phase 1","I",6.4474,3.4842],["Victoria Island","I",6.4281,3.4219],["Ikoyi","I",6.4549,3.4354],["Lagos Island / Marina","I",6.4531,3.3958],["Ajah / Sangotedo","I",6.4674,3.5672],["Ikeja","M",6.5957,3.3486],["Yaba","M",6.5165,3.3858],["Surulere","M",6.4969,3.3578],["Maryland","M",6.5684,3.3688],["Oshodi","M",6.5367,3.3429],["Magodo","M",6.6186,3.3842]];
+const $=id=>document.getElementById(id);
+const naira=n=>"₦"+Math.round(n).toLocaleString("en-NG");
+
+/* hero scene */
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+let towers="";for(let x=600;x<1200;x+=0){const w=26+rnd()*34,h=60+rnd()*130;towers+=`<rect x="${x}" y="${232-h}" width="${w}" height="${h}" fill="var(--far)"/><rect x="${x+w*.62}" y="${232-h}" width="${w*.38}" height="${h}" fill="var(--mid)" opacity=".35"/>`;x+=w+4+rnd()*10}
+let low="";for(let x=-20;x<560;x+=0){const w=30+rnd()*40,h=24+rnd()*46;low+=`<rect x="${x}" y="${236-h}" width="${w}" height="${h}" fill="var(--mid)"/>`;x+=w+3}
+let piers="";for(let x=10;x<1200;x+=72)piers+=`<rect x="${x}" y="252" width="12" height="70" fill="var(--pier)"/><rect x="${x+7}" y="252" width="5" height="70" fill="#000" opacity=".18"/><ellipse cx="${x+6}" cy="322" rx="14" ry="3" fill="#000" opacity=".15"/>`;
+let waves="";for(let i=0;i<26;i++){const x=rnd()*1200,y=280+rnd()*130,w=30+rnd()*90;waves+=`<rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" fill="var(--sea2)"/>`}
+$("scene").innerHTML=`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sea2)"/><stop offset=".4" stop-color="var(--sea)"/></linearGradient></defs>
+<rect width="1200" height="420" fill="url(#sky)"/><circle cx="900" cy="104" r="58" fill="var(--glow)" opacity=".9"/>
+${towers}${low}<rect y="236" width="1200" height="184" fill="url(#sea)"/>${waves}${piers}
+<rect x="-10" y="238" width="1220" height="16" fill="var(--deck)"/><rect x="-10" y="236" width="1220" height="3" fill="var(--glow)" opacity=".7"/><rect x="-10" y="226" width="1220" height="3" fill="var(--deck)"/>
+${Array.from({length:62},(_,i)=>`<rect x="${i*20}" y="226" width="2.5" height="12" fill="var(--deck)"/>`).join("")}
+<g transform="translate(250 0)"><rect x="0" y="198" width="104" height="38" rx="7" fill="#ffc928"/><rect x="0" y="222" width="104" height="5" fill="#121416"/><rect x="0" y="213" width="104" height="3" fill="#121416"/>${[8,30,52,74].map(x=>`<rect x="${x}" y="203" width="18" height="9" rx="2" fill="#24343b"/>`).join("")}<rect x="92" y="203" width="10" height="16" rx="2" fill="#24343b"/><circle cx="22" cy="237" r="8" fill="#121416"/><circle cx="84" cy="237" r="8" fill="#121416"/><circle cx="22" cy="237" r="3" fill="#8a979d"/><circle cx="84" cy="237" r="3" fill="#8a979d"/></g>
+<g class="ride"><g transform="translate(520 0)">
+<circle cx="0" cy="228" r="10" fill="none" stroke="#121416" stroke-width="5"/><circle cx="52" cy="228" r="10" fill="none" stroke="#121416" stroke-width="5"/>
+<path d="M0 228 L18 212 L40 212 L52 228" fill="none" stroke="#121416" stroke-width="5" stroke-linejoin="round"/><rect x="14" y="206" width="30" height="10" rx="4" fill="#d0262b"/><path d="M44 212 l6 -14" stroke="#121416" stroke-width="4"/>
+<rect x="-14" y="180" width="30" height="27" rx="4" fill="#08875a"/><rect x="-14" y="180" width="30" height="6" fill="#06663f"/><path d="M-5 196h12l3 3-3 3H-5z" fill="#fff"/>
+<path d="M22 208 L30 188 L40 186 L46 200" fill="none" stroke="#24343b" stroke-width="7" stroke-linecap="round"/><path d="M30 190 L48 198" stroke="#24343b" stroke-width="6" stroke-linecap="round"/>
+<circle cx="34" cy="176" r="10" fill="#08875a"/><path d="M36 172h9v6h-7z" fill="#121416" opacity=".75"/></g></g>`;
+
+/* step drawings */
+const S=[["Get a price and pay","Pick the pickup and drop-off, choose bike or car, and pay from your wallet or by card. You pay the price you were quoted.",`<rect x="70" y="10" width="60" height="80" rx="9" fill="#121416"/><rect x="76" y="18" width="48" height="56" rx="4" fill="#fffdf6"/><rect x="82" y="26" width="22" height="5" rx="2" fill="#8a979d"/><text x="82" y="52" font-family="Archivo" font-weight="800" font-size="15" fill="#121416">₦2,600</text><rect x="82" y="60" width="36" height="8" rx="3" fill="#08875a"/>`],["A nearby rider accepts","The job is offered to riders near the pickup. You see who is coming and can call them.",`<circle cx="100" cy="50" r="38" fill="none" stroke="#08875a" stroke-width="2" opacity=".35"/><circle cx="100" cy="50" r="24" fill="none" stroke="#08875a" stroke-width="2" opacity=".6"/><circle cx="100" cy="50" r="9" fill="#08875a"/><circle cx="60" cy="30" r="6" fill="#121416"/><circle cx="148" cy="68" r="6" fill="#121416"/><circle cx="128" cy="22" r="6" fill="#ffc928" stroke="#121416" stroke-width="2"/>`],["Follow it on the map","The rider photographs the package at pickup, then you watch them move live with an arrival time.",`<path d="M30 80 C70 80 60 30 100 30 S150 20 170 40" fill="none" stroke="#0b3b4a" stroke-width="4" stroke-dasharray="7 7"/><circle cx="30" cy="80" r="8" fill="#121416"/><path d="M170 52 c-9 -10 -12 -15 -12 -20 a12 12 0 0 1 24 0 c0 5 -3 10 -12 20z" fill="#08875a"/><circle cx="100" cy="30" r="9" fill="#ffc928" stroke="#121416" stroke-width="2"/>`],["Hand over with a code","The receiver gives the rider their code and the rider takes a drop-off photo. Only then is it delivered.",`<rect x="44" y="30" width="112" height="44" rx="8" fill="#121416"/>${[0,1,2,3].map(i=>`<text x="${62+i*25}" y="61" font-family="Archivo" font-weight="800" font-size="22" fill="#ffc928">${[4,8,2,7][i]}</text>`).join("")}<circle cx="156" cy="30" r="14" fill="#08875a"/><path d="M149 30l5 5 9-10" fill="none" stroke="#fff" stroke-width="3"/>`]];
+$("steps").innerHTML=S.map(s=>`<div class="step"><svg viewBox="0 0 200 100" aria-hidden="true">${s[2]}</svg><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join("");
+
+/* mini map in phone */
+$("mini").innerHTML=`<rect width="260" height="300" fill="#dfe9e4"/><path d="M0 190 C80 170 140 230 260 200 V300 H0Z" fill="#a9d3dd"/>${[40,110,180].map(y=>`<path d="M0 ${y} H260" stroke="#fff" stroke-width="7"/>`).join("")}${[60,150,220].map(x=>`<path d="M${x} 0 V300" stroke="#fff" stroke-width="7"/>`).join("")}<path d="M60 250 L60 180 L150 180 L150 110" fill="none" stroke="#0b3b4a" stroke-width="4" stroke-linecap="round"/><path d="M150 110 L150 40 L220 40" fill="none" stroke="#0b3b4a" stroke-width="3" stroke-dasharray="6 6"/><circle cx="60" cy="250" r="7" fill="#121416"/><path d="M220 52 c-8 -9 -11 -14 -11 -18 a11 11 0 0 1 22 0 c0 4 -3 9 -11 18z" fill="#08875a"/><circle cx="150" cy="110" r="11" fill="#ffc928" stroke="#121416" stroke-width="3"/>`;
+
+/* estimator: mirrors src/server/pricing/lagosPricing.service.ts */
+const R={bike:{base:800,t:[150,130,110],max:15,free:2,kgFee:100,bridge:600,exp:600,name:"Motorcycle"},car:{base:1800,t:[220,190,170],max:65,free:10,kgFee:75,bridge:1200,exp:1200,name:"Car"}};
+let veh="bike";
+const opts=Z.map((z,i)=>`<option value="${i}">${z[0]}${z[1]==="I"?" (Island)":" (Mainland)"}</option>`).join("");
+$("from").innerHTML=opts;$("to").innerHTML=opts;$("from").value="5";$("to").value="0";
+const km=(a,b)=>{const t=d=>d*Math.PI/180,x=Math.sin(t(b[2]-a[2])/2)**2+Math.cos(t(a[2]))*Math.cos(t(b[2]))*Math.sin(t(b[3]-a[3])/2)**2;return 2*6371*Math.asin(Math.sqrt(x))*1.35};
+function calc(){
+  const a=Z[+$("from").value],b=Z[+$("to").value],r=R[veh],kg=Math.max(0.1,parseFloat($("kg").value)||0),mult=parseFloat($("when").value),exp=$("exp").checked;
+  $("tFrom").textContent=a[0];$("tTo").textContent=b[0];
+  const warn=[];
+  if(a===b)warn.push("Pickup and drop-off are in the same area: the app prices it from the exact addresses.");
+  if(kg>r.max)warn.push(`${r.name} deliveries take up to ${r.max} kg.${veh==="bike"?" Choose Car for heavier items.":" Contact us for freight."}`);
+  const d=a===b?3:Math.max(1,km(a,b)),bill=Math.max(0,d-3);
+  const dist=Math.min(bill,12)*r.t[0]+Math.max(0,Math.min(bill-12,15))*r.t[1]+Math.max(0,bill-27)*r.t[2];
+  const items=[["Base fare (first 3 km)",r.base],["Distance",dist],["Weight over "+r.free+" kg",Math.max(0,kg-r.free)*r.kgFee],["Bridge crossing",a[1]!==b[1]?r.bridge:0],["Express priority",exp?r.exp:0]];
+  const subtotal=items.reduce((s,i)=>s+i[1],0);
+  if(mult>1)items.push(["Rush hour",subtotal*(mult-1)]);
+  const total=Math.round(subtotal*mult/50)*50;
+  $("tDist").textContent=`About ${d.toFixed(1)} km by road · ${r.name}${a[1]!==b[1]?" · crosses a bridge":""}`;
+  $("tTotal").textContent=warn.length&&kg>r.max?"—":naira(total);
+  $("tSub").textContent=`Estimated total. The rider earns about ${naira(total*0.85)} of it.`;
+  const top=Math.max(...items.map(i=>i[1]),1);
+  $("tRows").innerHTML=items.filter(i=>i[1]>0).map(i=>`<div class="r"><span>${i[0]}</span><i class="${i[0]==="Rush hour"||i[0]==="Express priority"?"hot":""}" style="width:${Math.max(4,i[1]/top*100)}%"></i><b>${naira(i[1])}</b></div>`).join("");
+  $("tWarn").innerHTML=warn.map(w=>`<div class="warn">${w}</div>`).join("");
+}
+document.querySelectorAll(".seg button").forEach(btn=>btn.addEventListener("click",()=>{veh=btn.dataset.v;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",String(x===btn)));calc()}));
+["from","to","kg","when","exp"].forEach(id=>$(id).addEventListener("input",calc));
+$("estForm").addEventListener("submit",e=>e.preventDefault());
+calc();
+
+/* faq */
+const F=[["Which areas do you cover?","Lagos Island (Lekki, Victoria Island, Ikoyi, Marina, Ajah) and the Mainland (Ikeja, Yaba, Surulere, Maryland, Oshodi, Magodo). Trips between the Island and the Mainland include a bridge charge."],["How is the price worked out?","A base fare covers the first 3 km, then a per-km rate that gets cheaper on longer trips. Heavier packages, bridge crossings, express priority, rush hours (Monday to Saturday), heavy traffic and rain add to it. You see the full breakdown before you pay."],["How do I pay?","From your SwiftSend wallet, which you top up by Paystack, or by card at checkout. A payment counts only after SwiftSend confirms it with the payment provider."],["What can I send?","Anything legal that fits: up to 15 kg on a motorcycle and up to 65 kg in a car. Mark fragile items when you book."],["How does the receiver know it is really their package?","After pickup the receiver gets an SMS with a handover code and a tracking link. The rider can only complete the delivery with that code, and photographs the package at both ends."],["Can I cancel?","Yes, from the delivery screen, until the rider has picked the package up."],["Do you work with online stores?","Yes. Shopify and WooCommerce stores can connect directly, and any system can book through the delivery API with webhooks for status updates."]];
+$("faqList").innerHTML=F.map((f,i)=>`<details${i===0?" open":""}><summary>${f[0]}</summary><p>${f[1]}</p></details>`).join("");
+
+/* contact: no backend on this preview, so say so instead of pretending */
+$("cform").addEventListener("submit",e=>{e.preventDefault();
+  const n=$("cn").value.trim(),p=$("cp").value.replace(/\D/g,"");
+  const m=$("cmsg");m.textContent="";const d=document.createElement("div");
+  if(!n||p.length<10){d.className="warn";d.textContent="Please enter your name and a phone number.";}
+  else{d.className="ok";d.textContent=`Thanks, ${n}. This preview site doesn't send forms yet, so nothing was sent. Once the site is live this form will reach the SwiftSend team.`;}
+  m.appendChild(d)});
+}
+</script>
+</body>
+</html>

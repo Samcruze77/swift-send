@@ -13,6 +13,20 @@ export const deliveryBody = (over: Record<string, unknown> = {}) => ({
   dropoffReceiverName: 'Dr. Obi', dropoffReceiverPhone: '+2348031112222', description: 'Parcel', weightKg: 1.5, ...over,
 });
 
+/**
+ * Polls `read` until `done(value)` holds or `timeoutMs` passes, then returns the last value (assert on it).
+ * For work the server finishes after replying (post-commit refund attempts, background location writes),
+ * which a slow CI machine may not have finished by the time the test's next request arrives.
+ */
+export async function eventually<T>(read: () => Promise<T>, done: (v: T) => boolean, timeoutMs = 5000): Promise<T> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const v = await read();
+    if (done(v) || Date.now() > end) return v;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
 // 1x1 PNG
 export const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
