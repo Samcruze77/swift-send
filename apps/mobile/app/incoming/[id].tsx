@@ -4,7 +4,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { isLive } from '@swiftsend/shared';
-import { Screen, Card, Button, StatusPill, Notice, usePoll, s, colors, when } from '../../src/ui';
+import { Screen, Card, Button, StatusPill, EtaText, Notice, usePoll, s, colors, when } from '../../src/ui';
 import { useSession } from '../../src/session';
 import { openCall } from '../../src/nav';
 import { LiveMap, Timeline, timelineFromHistory } from '../../src/map';
@@ -24,7 +24,7 @@ export default function IncomingDetailScreen() {
           <Card>
             <Text style={s.muted}>Incoming package</Text>
             <Text style={s.mono}>{d.trackingNumber}</Text>
-            <StatusPill status={d.status} />
+            <StatusPill status={d.status} receiver />
             <Text style={s.text}>From {d.from}{d.pickupZone ? ` · ${d.pickupZone}` : ''}</Text>
             <Text style={s.muted}>To {d.receiverName} · {d.dropoffAddress}</Text>
           </Card>
@@ -40,7 +40,7 @@ export default function IncomingDetailScreen() {
             <Card style={{ borderColor: t.live ? colors.emerald : colors.border }}>
               <View style={s.row}>
                 <Text style={s.h2}>{t.live ? 'Live tracking' : 'Route'}</Text>
-                {t.live ? <Text style={{ color: colors.emerald, fontSize: 12, fontWeight: '700' }}>ETA ~{t.etaMinutes} min</Text> : null}
+                {t.live ? <EtaText minutes={t.etaMinutes} updatedAt={t.location?.updatedAt} /> : null}
               </View>
               <LiveMap
                 pickup={t.pickup}

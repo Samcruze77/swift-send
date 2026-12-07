@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { statusLabel, statusTone } from '@swiftsend/shared';
+import { isLocationStale, statusLabel, statusTone } from '@swiftsend/shared';
 import type { DeliveryStatus } from '@swiftsend/shared';
 import { POLL_MS } from './config';
 
@@ -51,12 +51,27 @@ export const Button: React.FC<{ title: string; onPress: () => void; variant?: 'p
 
 const TONE: Record<string, string> = { neutral: colors.faint, progress: '#38bdf8', success: colors.emerald, warning: colors.amber, danger: colors.rose };
 
-/** `rider`: word the status for the rider doing the job ("Heading to drop-off") instead of the customer ("On the way to you"). */
-export const StatusPill: React.FC<{ status: DeliveryStatus; rider?: boolean }> = ({ status, rider }) => (
+/**
+ * `rider`: worded for the rider doing the job ("Heading to drop-off").
+ * `receiver`: worded for the person the package is going to ("On the way to you").
+ * Neither: neutral, for the sender's own bookings ("Out for delivery").
+ */
+export const StatusPill: React.FC<{ status: DeliveryStatus; rider?: boolean; receiver?: boolean }> = ({ status, rider, receiver }) => (
   <View style={{ borderColor: TONE[statusTone(status)], borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}>
-    <Text style={{ color: TONE[statusTone(status)], fontSize: 11, fontWeight: '700' }}>{statusLabel(status, rider ? 'rider' : 'customer')}</Text>
+    <Text style={{ color: TONE[statusTone(status)], fontSize: 11, fontWeight: '700' }}>{statusLabel(status, rider ? 'rider' : receiver ? 'receiver' : 'customer')}</Text>
   </View>
 );
+
+/**
+ * The arrival estimate beside "Live tracking". An ETA from a position the rider stopped reporting long ago is wrong,
+ * so a stale position shows a warning instead. Pass `updatedAt` when the screen has it, or `stale` from the server.
+ */
+export const EtaText: React.FC<{ minutes: number; updatedAt?: string | null; stale?: boolean }> = ({ minutes, updatedAt, stale }) => {
+  const old = stale ?? isLocationStale(updatedAt);
+  return old
+    ? <Text style={{ color: colors.amber, fontSize: 12, fontWeight: '700' }}>Location out of date</Text>
+    : <Text style={{ color: colors.emerald, fontSize: 12, fontWeight: '700' }}>ETA ~{minutes} min</Text>;
+};
 
 export const Notice: React.FC<{ text: string; tone?: 'error' | 'ok' }> = ({ text, tone = 'error' }) => (
   <View style={{ borderRadius: 10, borderWidth: 1, padding: 10, borderColor: tone === 'error' ? '#7f1d1d' : '#064e3b', backgroundColor: tone === 'error' ? '#2a0a0a' : '#022c22' }}>

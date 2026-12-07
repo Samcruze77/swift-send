@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { isLive } from '@swiftsend/shared';
-import { Screen, Card, Button, Field, StatusPill, Notice, usePoll, s, colors } from '../src/ui';
+import { Screen, Card, Button, Field, StatusPill, EtaText, Notice, usePoll, s, colors } from '../src/ui';
 import { useSession } from '../src/session';
 import { LiveMap, Timeline, timelineFromHistory } from '../src/map';
 
@@ -45,14 +45,14 @@ export default function TrackByCodeScreen() {
         <>
           <Card>
             <Text style={s.mono}>{t.trackingNumber}</Text>
-            <StatusPill status={t.status} />
+            <StatusPill status={t.status} receiver />
             <Text style={s.muted}>{t.pickupZone ?? 'Pickup'} to {t.dropoffZone ?? 'drop-off'}</Text>
           </Card>
           {isLive(t.status) ? (
             <Card style={{ borderColor: colors.emerald }}>
               <View style={s.row}>
                 <Text style={s.h2}>Live tracking</Text>
-                <Text style={{ color: colors.emerald, fontSize: 12, fontWeight: '700' }}>ETA ~{t.etaMinutes} min</Text>
+                <EtaText minutes={t.etaMinutes} stale={t.locationStale} />
               </View>
               {t.location ? <LiveMap rider={{ ...t.location, heading: bearing(trail) }} path={trail} /> :<Text style={s.muted}>Waiting for the rider's location.</Text>}
               {t.rider ? <Text style={s.text}>Your rider: {t.rider.firstName}</Text> : null}

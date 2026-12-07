@@ -214,6 +214,8 @@ export interface FleetRider {
 export interface PublicTracking {
   trackingNumber: string; status: DeliveryStatus; pickupZone: string | null; dropoffZone: string | null; etaMinutes: number;
   rider: { firstName: string } | null; location: { lat: number; lng: number } | null;
+  /** True when the rider's last position is too old to base an ETA on. */
+  locationStale?: boolean;
   history: Array<{ status: string; label: string; at: string }>;
 }
 
