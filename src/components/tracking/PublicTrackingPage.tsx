@@ -3,7 +3,7 @@ import React from 'react';
 import { Card, CardContent } from '../ui/card';
 import { api } from '../../services/sharedApi';
 import { Notice, fmtTime, StatusBadge, usePolling } from '../common/ui';
-import { STATUS_LABEL } from '../../../packages/shared/src';
+import { statusLabel } from '../../../packages/shared/src';
 
 export const PublicTrackingPage: React.FC<{ code: string }> = ({ code }) => {
   const { data, error, loading } = usePolling(() => api.publicTracking(code), 8000, [code]);
@@ -16,9 +16,9 @@ export const PublicTrackingPage: React.FC<{ code: string }> = ({ code }) => {
         {data && (
           <Card><CardContent className="p-5 space-y-4">
             <div className="flex items-center justify-between"><div className="font-mono text-sm font-bold">{data.trackingNumber}</div><StatusBadge status={data.status} /></div>
-            <div className="text-lg font-black text-white">{STATUS_LABEL[data.status]}</div>
+            <div className="text-lg font-black text-white">{statusLabel(data.status, 'receiver')}</div>
             <div className="text-xs text-slate-400">{data.pickupZone} → {data.dropoffZone}</div>
-            {data.rider && <div className="text-xs text-slate-300">Your rider: <b>{data.rider.firstName}</b>{data.location ? ` · about ${data.etaMinutes} min away` : ''}</div>}
+            {data.rider && <div className="text-xs text-slate-300">Your rider: <b>{data.rider.firstName}</b>{data.location ? (data.locationStale ? ' · location out of date' : ` · about ${data.etaMinutes} min away`) : ''}</div>}
             {data.location && <a className="text-xs text-emerald-400 hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${data.location.lat},${data.location.lng}`}>See approximate rider position</a>}
             <ol className="space-y-2 border-t border-slate-800 pt-3">
               {data.history.map((h, i, a) => (<li key={i} className="flex gap-2 text-xs"><span className={`mt-1 h-2 w-2 rounded-full ${i === a.length - 1 ? 'bg-emerald-400' : 'bg-slate-600'}`} /><div><div className={i === a.length - 1 ? 'text-white font-semibold' : 'text-slate-300'}>{h.label}</div><div className="text-[10px] text-slate-500">{fmtTime(h.at)}</div></div></li>))}

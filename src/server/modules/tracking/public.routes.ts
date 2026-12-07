@@ -6,6 +6,7 @@ import { prisma } from '../../db/prisma';
 import { asyncHandler, notFound } from '../../http/errors';
 import { authRateLimiter } from '../../auth/auth.middleware';
 import { calculateHaversineDistanceKm } from '../../../services/pricingEngine';
+import { isLocationStale } from '../../../../packages/shared/src/status';
 
 export const publicTrackingRouter = Router();
 
@@ -31,6 +32,8 @@ publicTrackingRouter.get('/:code', authRateLimiter(1, 60), asyncHandler(async (r
       etaMinutes: remainingKm != null ? Math.max(2, Math.round((remainingKm / Math.max(15, d.rider!.currentSpeedKmh || 22)) * 60)) : d.estimatedMinutes,
       rider: d.rider && ['RIDER_ASSIGNED', 'RIDER_ACCEPTED', 'ARRIVED_AT_PICKUP', ...SHARE_LOCATION].includes(d.status) ? { firstName: d.rider.user.fullName.split(' ')[0] } : null,
       location: sharing ? { lat: round3(d.rider!.currentLatitude!), lng: round3(d.rider!.currentLongitude!) } : null,
+      // only whether the position is too old for an ETA, not when it was taken
+      locationStale: sharing ? isLocationStale(d.rider!.lastLocationAt) : false,
       history: d.milestones.filter((m) => !['DRAFT', 'QUOTED', 'CONFIRMED', 'PAYMENT_PENDING'].includes(m.status)).map((m) => ({ status: m.status, label: m.label, at: m.recordedAt.toISOString() })),
     },
   });

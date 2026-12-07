@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { isActive, isLive } from '@swiftsend/shared';
-import { Screen, Card, Button, Field, StatusPill, Notice, usePoll, s, colors, ngn, when } from '../../src/ui';
+import { isActive, isLive, paymentLabel } from '@swiftsend/shared';
+import { Screen, Card, Button, Field, StatusPill, EtaText, Notice, usePoll, s, colors, ngn, when } from '../../src/ui';
 import { useSession } from '../../src/session';
 import { checkoutAndVerify } from '../../src/pay';
 import { openCall } from '../../src/nav';
@@ -53,7 +53,7 @@ export default function DeliveryDetailScreen() {
           <Card>
             <StatusPill status={d.canonicalStatus} rider={user?.role === 'RIDER'} />
             {d.failureReason ? <Text style={s.muted}>Reason: {d.failureReason}</Text> : null}
-            <Text style={s.muted}>Payment: {d.paymentStatus}</Text>
+            <Text style={s.muted}>Payment: {paymentLabel(d.paymentStatus)}</Text>
             {isOwner && d.deliveryOtp ? <Text style={s.text}>Delivery code (give to the rider on arrival): <Text style={s.mono}>{d.deliveryOtp}</Text></Text> : null}
           </Card>
 
@@ -68,7 +68,7 @@ export default function DeliveryDetailScreen() {
             <Card style={{ borderColor: data?.tracking?.live ? colors.emerald : colors.border }}>
               <View style={s.row}>
                 <Text style={s.h2}>{data?.tracking?.live ? 'Live tracking' : 'Route'}</Text>
-                {data?.tracking?.live ? <Text style={{ color: colors.emerald, fontSize: 12, fontWeight: '700' }}>ETA ~{data.tracking.etaMinutes} min</Text> : null}
+                {data?.tracking?.live ? <EtaText minutes={data.tracking.etaMinutes} updatedAt={data.tracking.location?.updatedAt} /> : null}
               </View>
               <LiveMap
                 pickup={{ lat: d.pickupLat, lng: d.pickupLng }}

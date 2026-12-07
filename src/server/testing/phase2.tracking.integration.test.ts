@@ -110,6 +110,7 @@ describe('Tracking over REST', () => {
     await kit.toInTransit(rt, d.id);
     r = await pub();
     assert.deepEqual(r.body.data.location, { lat: 6.441, lng: 3.431 }, 'rounded to ~100m');
+    assert.equal(r.body.data.locationStale, false, 'a position just reported is fresh; only the flag is exposed, not its time');
     assert.equal((await pub('ZZZZZZZZ')).status, 404);
     assert.equal((await pub('00000000')).status, 404);
     assert.equal((await pub('abc')).status, 404);
